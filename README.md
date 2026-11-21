@@ -58,7 +58,10 @@ video with audio):
 import nunchaku.diffusers_lite
 
 nunchaku.diffusers_lite.enable()  # before loading; answers Diffusers' CUDA kernel request with the Triton kernels
-pipe = LTX2Pipeline.from_pretrained("lite-infer/LTX-2.3-Distilled-v1.1-Diffusers-nunchaku-lite-int4", torch_dtype=torch.bfloat16)
+pipe = LTX2Pipeline.from_pretrained(
+    "lite-infer/LTX-2.3-Distilled-v1.1-Diffusers-nunchaku-lite-int4",
+    torch_dtype=torch.bfloat16,
+)
 ```
 
 Not supported: Qwen-Image-Edit-2511's `index_timestep_zero` reference method, FLUX.1 Fill / Canny / Depth (untested),
