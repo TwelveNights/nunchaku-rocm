@@ -1,0 +1,1087 @@
+{
+  "sdxl": {
+    "sdxl-realvisxl-lightning-amd": {
+      "sha256": "292d07ace4af5c40c8cc03be8a03ef0838fac6a152d57dcdb613694523d90273",
+      "source_sha256": "fabcadd9330dcc4f9702063428d40b9d4d07168d8acefc819b8d1d9db466b3ec",
+      "seconds": 13.896266823168844,
+      "bytes": 2097664528,
+      "rank": 32,
+      "group": 64,
+      "seed": 0,
+      "torch": "2.14.1+rocm7.2",
+      "hip": "7.2.53211",
+      "count": 700,
+      "median_estimated_relative_rms": 0.0873844139277935,
+      "scores": {
+        "mse": 0.01613634209472156,
+        "identical": false,
+        "psnr_db": 17.921949075397762,
+        "ssim_y": 0.6233496967276786
+      },
+      "capture": {
+        "runner_wall_seconds": [
+          14.24
+        ],
+        "polled_peak_gib": [
+          7.61
+        ],
+        "metrics": [
+          {
+            "wall": 13.987309616990387,
+            "stages": [
+              [
+                "VAELoader",
+                0.30665
+              ],
+              [
+                "EmptyLatentImage",
+                0.00068
+              ],
+              [
+                "DualCLIPLoader",
+                1.37944
+              ],
+              [
+                "CLIPTextEncodeSDXL",
+                0.89367
+              ],
+              [
+                "CLIPTextEncodeSDXL",
+                0.03458
+              ],
+              [
+                "UNETLoader",
+                0.87233
+              ],
+              [
+                "QuantRocmCapture",
+                4.97617
+              ],
+              [
+                "KSampler",
+                4.82808
+              ],
+              [
+                "VAEDecode",
+                0.56608
+              ],
+              [
+                "SaveImage",
+                0.12068
+              ]
+            ],
+            "allocated": 13251262976,
+            "reserved": 17087594496,
+            "rss": 5536755712
+          }
+        ]
+      },
+      "w4a4": {
+        "runner_wall_seconds": [
+          8.33
+        ],
+        "polled_peak_gib": [
+          4.74
+        ],
+        "metrics": [
+          {
+            "wall": 8.047802899964154,
+            "stages": [
+              [
+                "VAELoader",
+                0.10443
+              ],
+              [
+                "EmptyLatentImage",
+                0.0006
+              ],
+              [
+                "DualCLIPLoader",
+                0.60322
+              ],
+              [
+                "CLIPTextEncodeSDXL",
+                0.88404
+              ],
+              [
+                "CLIPTextEncodeSDXL",
+                0.03444
+              ],
+              [
+                "QuantRocmLoader",
+                1.39068
+              ],
+              [
+                "KSampler",
+                4.41428
+              ],
+              [
+                "VAEDecode",
+                0.48781
+              ],
+              [
+                "SaveImage",
+                0.11981
+              ]
+            ],
+            "allocated": 10165520896,
+            "reserved": 13696499712,
+            "rss": 3055190016
+          }
+        ]
+      }
+    },
+    "sdxl-juggernaut-xl-amd": {
+      "sha256": "0ca1ce060516841e52b9dfd629ef63d32e82c47400c2f7ea79b4eee4dd585c35",
+      "source_sha256": "c9e3e68f89b8e38689e1097d4be4573cf308de4e3fd044c64ca697bdb4aa8bca",
+      "seconds": 13.81558057712391,
+      "bytes": 2097664592,
+      "rank": 32,
+      "group": 64,
+      "seed": 0,
+      "torch": "2.14.1+rocm7.2",
+      "hip": "7.2.53211",
+      "count": 700,
+      "median_estimated_relative_rms": 0.08572281897068024,
+      "scores": {
+        "mse": 0.007327501697141849,
+        "identical": false,
+        "psnr_db": 21.350440723014334,
+        "ssim_y": 0.822452771272565
+      },
+      "capture": {
+        "runner_wall_seconds": [
+          19.52
+        ],
+        "polled_peak_gib": [
+          7.6
+        ],
+        "metrics": [
+          {
+            "wall": 19.271652881987393,
+            "stages": [
+              [
+                "VAELoader",
+                0.11341
+              ],
+              [
+                "EmptyLatentImage",
+                0.00058
+              ],
+              [
+                "DualCLIPLoader",
+                0.65565
+              ],
+              [
+                "CLIPTextEncodeSDXL",
+                0.89007
+              ],
+              [
+                "CLIPTextEncodeSDXL",
+                0.03433
+              ],
+              [
+                "UNETLoader",
+                0.86629
+              ],
+              [
+                "QuantRocmCapture",
+                4.96473
+              ],
+              [
+                "KSampler",
+                11.06972
+              ],
+              [
+                "VAEDecode",
+                0.55544
+              ],
+              [
+                "SaveImage",
+                0.11304
+              ]
+            ],
+            "allocated": 13251262976,
+            "reserved": 17087594496,
+            "rss": 5515071488
+          }
+        ]
+      },
+      "w4a4": {
+        "runner_wall_seconds": [
+          13.5
+        ],
+        "polled_peak_gib": [
+          4.42
+        ],
+        "metrics": [
+          {
+            "wall": 13.202079008799046,
+            "stages": [
+              [
+                "VAELoader",
+                0.10086
+              ],
+              [
+                "EmptyLatentImage",
+                0.00072
+              ],
+              [
+                "DualCLIPLoader",
+                0.6112
+              ],
+              [
+                "CLIPTextEncodeSDXL",
+                0.9392
+              ],
+              [
+                "CLIPTextEncodeSDXL",
+                0.03495
+              ],
+              [
+                "QuantRocmLoader",
+                1.35859
+              ],
+              [
+                "KSampler",
+                9.56123
+              ],
+              [
+                "VAEDecode",
+                0.47849
+              ],
+              [
+                "SaveImage",
+                0.10867
+              ]
+            ],
+            "allocated": 10165520896,
+            "reserved": 13696499712,
+            "rss": 2998796288
+          }
+        ]
+      }
+    },
+    "sdxl-animagine-xl-amd": {
+      "sha256": "d8634c5288ef7e1d2baf667225803d836ca17f41ef093344d00afc6e11d54640",
+      "source_sha256": "e3c47aedb06418c6c331443cd89f2b3b3b34b7ed2102a3d4c4408a8d35aad6b0",
+      "seconds": 13.742766889277846,
+      "bytes": 2097664608,
+      "rank": 32,
+      "group": 64,
+      "seed": 0,
+      "torch": "2.14.1+rocm7.2",
+      "hip": "7.2.53211",
+      "count": 700,
+      "median_estimated_relative_rms": 0.08467066287994385,
+      "scores": {
+        "mse": 0.02238709563309453,
+        "identical": false,
+        "psnr_db": 16.500022455159645,
+        "ssim_y": 0.5172944499763037
+      },
+      "capture": {
+        "runner_wall_seconds": [
+          16.64
+        ],
+        "polled_peak_gib": [
+          8.06
+        ],
+        "metrics": [
+          {
+            "wall": 16.388553802855313,
+            "stages": [
+              [
+                "VAELoader",
+                0.10636
+              ],
+              [
+                "EmptyLatentImage",
+                0.00096
+              ],
+              [
+                "DualCLIPLoader",
+                0.67523
+              ],
+              [
+                "CLIPTextEncodeSDXL",
+                0.86337
+              ],
+              [
+                "CLIPTextEncodeSDXL",
+                0.03568
+              ],
+              [
+                "UNETLoader",
+                0.88168
+              ],
+              [
+                "QuantRocmCapture",
+                3.54106
+              ],
+              [
+                "KSampler",
+                9.60909
+              ],
+              [
+                "VAEDecode",
+                0.54581
+              ],
+              [
+                "SaveImage",
+                0.11951
+              ]
+            ],
+            "allocated": 13251262976,
+            "reserved": 17087594496,
+            "rss": 5520089088
+          }
+        ]
+      },
+      "w4a4": {
+        "runner_wall_seconds": [
+          12.27
+        ],
+        "polled_peak_gib": [
+          5.24
+        ],
+        "metrics": [
+          {
+            "wall": 11.981634818017483,
+            "stages": [
+              [
+                "VAELoader",
+                0.10556
+              ],
+              [
+                "EmptyLatentImage",
+                0.0009
+              ],
+              [
+                "DualCLIPLoader",
+                0.59695
+              ],
+              [
+                "CLIPTextEncodeSDXL",
+                0.93014
+              ],
+              [
+                "CLIPTextEncodeSDXL",
+                0.03499
+              ],
+              [
+                "QuantRocmLoader",
+                1.40747
+              ],
+              [
+                "KSampler",
+                8.28899
+              ],
+              [
+                "VAEDecode",
+                0.49142
+              ],
+              [
+                "SaveImage",
+                0.11655
+              ]
+            ],
+            "allocated": 10165520896,
+            "reserved": 13696499712,
+            "rss": 2985689088
+          }
+        ]
+      }
+    }
+  },
+  "radeon": {
+    "chroma-hd-fp8": {
+      "runner_wall_seconds": [
+        93.27
+      ],
+      "polled_peak_gib": [
+        18.76
+      ],
+      "metrics": [
+        {
+          "wall": 93.02418589917943,
+          "stages": [
+            [
+              "VAELoader",
+              0.10061
+            ],
+            [
+              "EmptySD3LatentImage",
+              0.00221
+            ],
+            [
+              "CLIPLoader",
+              1.78053
+            ],
+            [
+              "CLIPTextEncode",
+              2.26405
+            ],
+            [
+              "CLIPTextEncode",
+              0.12525
+            ],
+            [
+              "UNETLoader",
+              0.04498
+            ],
+            [
+              "ModelSamplingAuraFlow",
+              0.00346
+            ],
+            [
+              "KSampler",
+              87.99047
+            ],
+            [
+              "VAEDecode",
+              0.59871
+            ],
+            [
+              "SaveImage",
+              0.10394
+            ]
+          ],
+          "allocated": 25236911616,
+          "reserved": 28626124800,
+          "rss": 2538340352
+        }
+      ]
+    },
+    "krea2-raw": {
+      "runner_wall_seconds": [
+        115.74
+      ],
+      "polled_peak_gib": [
+        18.4
+      ],
+      "metrics": [
+        {
+          "wall": 115.4771623131819,
+          "stages": [
+            [
+              "VAELoader",
+              0.11815
+            ],
+            [
+              "EmptyLatentImage",
+              0.00066
+            ],
+            [
+              "CLIPLoader",
+              2.73196
+            ],
+            [
+              "CLIPTextEncode",
+              3.38236
+            ],
+            [
+              "CLIPTextEncode",
+              0.14995
+            ],
+            [
+              "UNETLoader",
+              0.03955
+            ],
+            [
+              "KSampler",
+              108.50261
+            ],
+            [
+              "VAEDecode",
+              0.44231
+            ],
+            [
+              "SaveImage",
+              0.10283
+            ]
+          ],
+          "allocated": 23017453568,
+          "reserved": 25981616128,
+          "rss": 2668474368
+        }
+      ]
+    },
+    "minimax-h3-int8": {
+      "runner_wall_seconds": [
+        45.65
+      ],
+      "polled_peak_gib": [
+        42.85
+      ],
+      "metrics": [
+        {
+          "wall": 45.37420741096139,
+          "stages": [
+            [
+              "VAELoader",
+              0.66784
+            ],
+            [
+              "CLIPLoader",
+              0.48031
+            ],
+            [
+              "MiniMaxH3ImageConditioning",
+              13.89416
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00021
+            ],
+            [
+              "UNETLoader",
+              0.07429
+            ],
+            [
+              "KSampler",
+              28.27573
+            ],
+            [
+              "VAEDecode",
+              1.49223
+            ],
+            [
+              "SaveImage",
+              0.48112
+            ]
+          ],
+          "allocated": 45589818368,
+          "reserved": 47076868096,
+          "rss": 7397056512
+        }
+      ]
+    },
+    "minimax-h3-w4a8": {
+      "runner_wall_seconds": [
+        41.85
+      ],
+      "polled_peak_gib": [
+        38.78
+      ],
+      "metrics": [
+        {
+          "wall": 41.60006347717717,
+          "stages": [
+            [
+              "VAELoader",
+              0.73739
+            ],
+            [
+              "CLIPLoader",
+              0.54356
+            ],
+            [
+              "MiniMaxH3ImageConditioning",
+              15.22556
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00099
+            ],
+            [
+              "UNETLoader",
+              0.26633
+            ],
+            [
+              "KSampler",
+              22.81593
+            ],
+            [
+              "VAEDecode",
+              1.53395
+            ],
+            [
+              "SaveImage",
+              0.46949
+            ]
+          ],
+          "allocated": 41218844672,
+          "reserved": 41506832384,
+          "rss": 4510879744
+        }
+      ]
+    },
+    "pose": {
+      "runner_wall_seconds": [
+        24.53,
+        11.24,
+        15.37,
+        13.8
+      ],
+      "polled_peak_gib": [
+        15.27,
+        14.98,
+        22.31,
+        22.32
+      ],
+      "metrics": [
+        {
+          "wall": 24.257900294847786,
+          "stages": [
+            [
+              "VAELoader",
+              0.6998
+            ],
+            [
+              "EmptyLatentImage",
+              0.00068
+            ],
+            [
+              "ManualSigmas",
+              0.00038
+            ],
+            [
+              "KSamplerSelect",
+              0.0003
+            ],
+            [
+              "CLIPLoader",
+              2.94578
+            ],
+            [
+              "TextEncodeQwenImage21",
+              7.63746
+            ],
+            [
+              "QuantRocmLoader",
+              3.27771
+            ],
+            [
+              "CFGGuider",
+              0.00041
+            ],
+            [
+              "RandomNoise",
+              0.00037
+            ],
+            [
+              "SamplerCustomAdvanced",
+              8.28679
+            ],
+            [
+              "VAEDecode",
+              1.27322
+            ],
+            [
+              "SaveImage",
+              0.12644
+            ]
+          ],
+          "allocated": 17261530624,
+          "reserved": 20422066176,
+          "rss": 3225206784
+        },
+        {
+          "wall": 10.92594366427511,
+          "stages": [
+            [
+              "LoadImage",
+              0.01733
+            ],
+            [
+              "ModelPatchLoader",
+              4.00119
+            ],
+            [
+              "QwenImageDiffsynthControlnet",
+              0.00015
+            ],
+            [
+              "CFGGuider",
+              0.00029
+            ],
+            [
+              "SamplerCustomAdvanced",
+              5.9124
+            ],
+            [
+              "VAEDecode",
+              0.86183
+            ],
+            [
+              "SaveImage",
+              0.1242
+            ]
+          ],
+          "allocated": 17261530624,
+          "reserved": 20596129792,
+          "rss": 10615783424
+        },
+        {
+          "wall": 15.094009364023805,
+          "stages": [
+            [
+              "QwenImageDiffsynthControlnet",
+              0.00026
+            ],
+            [
+              "CFGGuider",
+              0.00027
+            ],
+            [
+              "SamplerCustomAdvanced",
+              14.10739
+            ],
+            [
+              "VAEDecode",
+              0.87095
+            ],
+            [
+              "SaveImage",
+              0.1094
+            ]
+          ],
+          "allocated": 24812580352,
+          "reserved": 28020047872,
+          "rss": 3233923072
+        },
+        {
+          "wall": 13.518556914757937,
+          "stages": [
+            [
+              "QwenImageDiffsynthControlnet",
+              0.00021
+            ],
+            [
+              "CFGGuider",
+              0.00022
+            ],
+            [
+              "SamplerCustomAdvanced",
+              12.52989
+            ],
+            [
+              "VAEDecode",
+              0.88376
+            ],
+            [
+              "SaveImage",
+              0.098
+            ]
+          ],
+          "allocated": 24812580352,
+          "reserved": 28020047872,
+          "rss": 3233947648
+        }
+      ],
+      "zero": {
+        "mse": 0.0,
+        "identical": true,
+        "psnr_db": null,
+        "ssim_y": 1.0
+      },
+      "half": {
+        "mse": 0.05590027754022329,
+        "identical": false,
+        "psnr_db": 12.52586035872284,
+        "ssim_y": 0.7061123672781368
+      },
+      "full": {
+        "mse": 0.06525122075299032,
+        "identical": false,
+        "psnr_db": 11.854113589118558,
+        "ssim_y": 0.6717495992101915
+      }
+    }
+  },
+  "windows": {
+    "flux.1-schnell-fp8-t5": {
+      "runner_wall_seconds": [
+        93.08,
+        11.12
+      ],
+      "polled_peak_gib": [
+        12.12,
+        12.07
+      ],
+      "metrics": [
+        {
+          "wall": 92.80448649999744,
+          "stages": [
+            [
+              "VAELoader",
+              0.07009
+            ],
+            [
+              "EmptySD3LatentImage",
+              0.00066
+            ],
+            [
+              "DualCLIPLoader",
+              0.17439
+            ],
+            [
+              "CLIPTextEncode",
+              1.68685
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00058
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              75.32798
+            ],
+            [
+              "KSampler",
+              7.8453
+            ],
+            [
+              "VAEDecode",
+              7.63355
+            ],
+            [
+              "SaveImage",
+              0.06014
+            ]
+          ],
+          "allocated": 7512479232,
+          "reserved": 9284091904,
+          "rss": 13694566400
+        },
+        {
+          "wall": 10.848546699999133,
+          "stages": [
+            [
+              "KSampler",
+              6.97992
+            ],
+            [
+              "VAEDecode",
+              3.8061
+            ],
+            [
+              "SaveImage",
+              0.05927
+            ]
+          ],
+          "allocated": 7218338816,
+          "reserved": 9284091904,
+          "rss": 13691789312
+        }
+      ]
+    },
+    "outpaint": {
+      "runner_wall_seconds": [
+        157.84
+      ],
+      "polled_peak_gib": [
+        13.27
+      ],
+      "metrics": [
+        {
+          "wall": 157.56088840000302,
+          "stages": [
+            [
+              "VAELoader",
+              0.0612
+            ],
+            [
+              "LoadImage",
+              0.28543
+            ],
+            [
+              "DualCLIPLoader",
+              0.17903
+            ],
+            [
+              "CLIPTextEncode",
+              20.51515
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00107
+            ],
+            [
+              "FluxGuidance",
+              0.00056
+            ],
+            [
+              "InpaintModelConditioning",
+              7.7551
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              5.23945
+            ],
+            [
+              "KSampler",
+              114.60099
+            ],
+            [
+              "VAEDecode",
+              8.83235
+            ],
+            [
+              "SaveImage",
+              0.07903
+            ]
+          ],
+          "allocated": 7823703040,
+          "reserved": 11137974272,
+          "rss": 18562117632
+        }
+      ]
+    },
+    "qwen-edit-2509": {
+      "runner_wall_seconds": [
+        219.87
+      ],
+      "polled_peak_gib": [
+        11.26
+      ],
+      "metrics": [
+        {
+          "wall": 219.56730050000624,
+          "stages": [
+            [
+              "VAELoader",
+              0.08269
+            ],
+            [
+              "LoadImage",
+              0.22012
+            ],
+            [
+              "VAEEncode",
+              1.21977
+            ],
+            [
+              "CLIPLoader",
+              0.21983
+            ],
+            [
+              "TextEncodeQwenImageEditPlus",
+              57.45396
+            ],
+            [
+              "FluxKontextMultiReferenceLatentMethod",
+              0.00066
+            ],
+            [
+              "TextEncodeQwenImageEditPlus",
+              2.46762
+            ],
+            [
+              "FluxKontextMultiReferenceLatentMethod",
+              0.00044
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              10.61379
+            ],
+            [
+              "ModelSamplingAuraFlow",
+              0.00108
+            ],
+            [
+              "KSampler",
+              142.21401
+            ],
+            [
+              "VAEDecode",
+              4.99161
+            ],
+            [
+              "SaveImage",
+              0.06918
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 26747604992
+        }
+      ]
+    },
+    "qwen-edit-lightning": {
+      "runner_wall_seconds": [
+        162.54
+      ],
+      "polled_peak_gib": [
+        11.24
+      ],
+      "metrics": [
+        {
+          "wall": 162.2690525999933,
+          "stages": [
+            [
+              "VAELoader",
+              0.09551
+            ],
+            [
+              "LoadImage",
+              0.24809
+            ],
+            [
+              "VAEEncode",
+              1.48235
+            ],
+            [
+              "CLIPLoader",
+              0.25795
+            ],
+            [
+              "TextEncodeQwenImageEdit",
+              62.74969
+            ],
+            [
+              "TextEncodeQwenImageEdit",
+              17.10642
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              12.06343
+            ],
+            [
+              "ModelSamplingAuraFlow",
+              0.00128
+            ],
+            [
+              "KSampler",
+              63.22246
+            ],
+            [
+              "VAEDecode",
+              4.96015
+            ],
+            [
+              "SaveImage",
+              0.07024
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 26956075008
+        }
+      ]
+    },
+    "t5_v_fp16": [
+      {
+        "mse": 0.0163622852791338,
+        "identical": false,
+        "psnr_db": 17.861560396130262,
+        "ssim_y": 0.8095560623097446
+      },
+      {
+        "mse": 0.017512709693268264,
+        "identical": false,
+        "psnr_db": 17.56646651530062,
+        "ssim_y": 0.8403836866641833
+      }
+    ],
+    "expanded": {
+      "mse": 0.08510340117332676,
+      "identical": false,
+      "psnr_db": 10.700530829084684,
+      "ssim_y": 0.7545771065535503,
+      "mae_inside": 0.5934274511399612,
+      "mae_outside": 0.013358900282118056
+    }
+  }
+}

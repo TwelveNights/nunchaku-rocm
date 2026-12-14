@@ -1,6 +1,6 @@
 # Quant ROCm 2.0 measurements
 
-**14 December 2026 · development builds · local tests**. Results depend on device, workflow and ComfyUI memory mode. The 15% warm speed objective was reached in one of four configurations. The 20% constrained peak allocation objective was reached on two streamed W7900 workloads. Both came with higher CPU memory use. These samples cannot establish a universal performance or quality improvement.
+**14–15 December 2026 · development builds · local tests**. Results depend on device, workflow and ComfyUI memory mode. The 15% warm speed objective was reached in one of four configurations. The 20% constrained peak allocation objective was reached on two streamed W7900 workloads. Both came with higher CPU memory use. These samples cannot establish a universal performance or quality improvement.
 
 | Host | Memory mode | Geometric mean speed ratio | Geometric mean polled device peak ratio |
 | --- | --- | ---: | ---: |
@@ -165,6 +165,51 @@ On W7900, Edit 2511 with one reference and Lightning took 54.18 s, two with Ligh
 Standard Qwen 2.1 generated in 35.75 s and edited in 205.65 s. The CPU text and vision node took 174.91 s of the edit, with 26.15 s sampling. Turbo editing took 112.36 s using CPU vision after a GPU vision process crashed. FLUX.3 Klein took 23.74 s for generation and 39.22 s for editing. These are single runs. SSIM here uses an 11 × 11 Gaussian luminance window. PSNR and SSIM measure differences, not prompt accuracy or legibility.
 
 A second prompt used a red bicycle beside a stone bridge at 1216 × 832, batch two. The initial Klein runs failed on shared rotary positions. After `4b6d5a6`, resident and streamed runs produced both images and matched each other pixel for pixel. First requests took 14.61 and 14.47 seconds.
+
+## Further validation on 15 December
+
+[Samples, stage times, projection errors and digests](followup.json) · [Offline SDXL procedure](calibration.md#export-a-full-sdxl-fine-tune) · [Encoder and control commands](../../comfyui/README.md#check-encoders-and-controls)
+
+These are individual functionality and quality checks, excluded from the five-model speed ratios. The new Edit and T5 templates used `9297f83` and `733ff48`. The SDXL checks used the exporter in `aeaaffe` and the graphs in `e775c9a`. These follow-ups used the previously tested private 2.0 runtime before the final Windows SDK scope change. Times exclude server startup. Each model used seed 0 unless indicated.
+
+### Three SDXL exports on W7900
+
+For each public full FP16 checkpoint the native ComfyUI UNet ran with the same external CLIP pair, VAE and sampling parameters as its INT4 counterpart. We collected four calls on one prompt, packed 700 attention and feed-forward projections with rank 32 and group 64, saved the diffusion model and reloaded it in a fresh process. Each diffusion file was 2.098 GB. The original full files also contain encoders and VAE, so comparing total file sizes directly would overstate compression. Test files on the shared host used temporary storage. The recipes and full input/output hashes are retained.
+
+| Model | Export, s | Median estimated layer error | W4A4 first image, s | Peak allocated GiB, capture → W4A4 | PSNR, dB | SSIM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| RealVisXL V5.0 Lightning | 13.90 | 0.0874 | 8.33 | 12.34 → 9.47 | 17.92 | 0.623 |
+| Juggernaut XL v9 | 13.82 | 0.0857 | 13.50 | 12.34 → 9.47 | 21.35 | 0.822 |
+| Animagine XL 3.1 | 13.74 | 0.0847 | 12.27 | 12.34 → 9.47 | 16.50 | 0.517 |
+
+![FP16 capture and local INT4 generations for three SDXL models](sdxl.jpg)
+
+Capture included hooks and hashing. The W4A4 runtime used BF16 for its floating-point operations. Images compare the calibration prompt itself and include this precision change. Juggernaut preserved the subject well. RealVis shifted the bridge and bicycle. Animagine changed the color, shape and position of the train. Use additional prompts and seeds before choosing an export for production.
+
+### Native ComfyUI on W7900
+
+| Graph | Resolution | Steps | First image, s | Polled device peak, GiB |
+| --- | --- | ---: | ---: | ---: |
+| Krea 2 Raw INT8 ConvRot | 1024² | 28 | 115.74 | 18.40 |
+| Chroma1-HD FP8 mixed | 1024² | 26 | 93.27 | 18.76 |
+| MiniMax-H3 Image pruned W4A8 | 2048² | 6 | 41.85 | 38.78 |
+| MiniMax-H3 Image pruned INT8 ConvRot | 2048² | 6 | 45.65 | 42.85 |
+
+Krea produced the yellow teapot and flowers. Chroma and both MiniMax variants produced the requested orange cat with green scarf in a snowy forest, with different compositions. MiniMax's text encoder alone loaded 25,884 MiB. The native loader reported mixed precision and listed support for asymmetric W4A8 with INT8 compute. These logs cannot establish instruction selection for each projection.
+
+### Editing and encoders on the Windows RX 7800 XT
+
+The single-reference original Qwen Edit Lightning took 162.54 s with a polled peak of 11.24 GiB. The 20-step Edit 2509 run took 219.87 s with 11.26 GiB. Both added the red hat and retained the sign's original spelling error. The 2509 graph now uses `index`. The earlier MI300X trial had overridden it with 2511's `index_timestep_zero`, so it is excluded from validation of this correction.
+
+Schnell with scaled FP8 T5 produced legible signs at seeds 0 and 1. First and second requests took 93.08 and 11.12 s. The peak was 12.12 GiB. SSIM versus the earlier FP16 T5 candidate outputs was 0.810 and 0.840. The older run used an earlier build, so a separate native encoder test isolated the precision change. The cat, bicycle and empty prompts gave sequence embedding relative L2 of 0.0786, 0.0702 and 0.0953, with cosine similarity above 0.995. Token IDs, padding, weights and pooled CLIP-L outputs matched exactly. A synthetic rank-four CLIP-L LoRA changed the first pooled vector by 0.227 relative L2, left T5 unchanged and restored both exactly when removed. This check used the native text encoder path.
+
+FLUX.1 Fill extended the same 1024² Klein source with 128 transparent pixels on each side. The 1280 × 1024 output took 157.84 s with 13.27 GiB polled peak. Mean absolute RGB change was 0.5934 in the new area against its black starting pixels and 0.0134 over the retained center. The generated room continues into the side margins. This score measures localization, not seam quality.
+
+### Qwen 2.1 Turbo Union pose on W7900
+
+![Synthetic pose, zero, half and full strength](pose.jpg)
+
+In one server, zero strength matched the baseline pixel for pixel. Both half and full strength placed the arm on the left of the image above the head and spread the legs as requested. SSIM versus baseline was 0.706 and 0.672. The background, face and hands also changed. This is a visual check on one synthetic pose.
 
 ## Kernel measurements
 
