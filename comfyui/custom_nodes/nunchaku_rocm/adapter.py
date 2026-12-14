@@ -73,17 +73,11 @@ class NunchakuFluxAdapter(LoraMixin, Flux):
         transformer_options={},
         attn_mask: torch.Tensor = None,
     ) -> torch.Tensor:
-        if timestep_zero_index is not None:
-            raise NotImplementedError(
-                "reference_latents_method 'index_timestep_zero' (per-token timesteps) is not supported by Nunchaku models"
-            )
-        if attn_mask is not None:
-            raise NotImplementedError("attention masks are not supported by Nunchaku models")
-        if transformer_options.get("patches") or transformer_options.get("patches_replace", {}).get("dit"):
-            self._warn_once(
-                "patches", "Nunchaku: transformer patches (e.g. from model-patching nodes) are ignored by this model"
-            )
-
+        patches = transformer_options.get("patches", {})
+        if transformer_options.get("patches_replace", {}).get("dit"):
+            raise ValueError("Replacing FLUX transformer blocks is unsupported on packed weights")
+        if timestep_zero_index is None and patches:
+            raise ValueError("FLUX attention patches require a Klein KV model and reference latents")
         self._sync_loras(transformer_options)
 
         kwargs = dict(
@@ -96,6 +90,14 @@ class NunchakuFluxAdapter(LoraMixin, Flux):
             guidance=guidance if self.params.guidance_embed else None,
             return_dict=False,
         )
+        if timestep_zero_index is not None:
+            if not self.is_flux2 or control or attn_mask is not None:
+                raise ValueError("Zero-time FLUX references require FLUX.2 without control or attention masks")
+            return self._reference_forward(kwargs, timestep_zero_index, patches)
+        if attn_mask is not None:
+            if not self.is_flux2:
+                raise ValueError("FLUX.1 does not support joint attention masks")
+            kwargs["joint_attention_kwargs"] = {"attention_mask": attn_mask}
         if control:
             if any(value is not None for value in control.get("middle", ())):
                 raise ValueError("FLUX ControlNet expects double and single block residuals")
@@ -106,3 +108,38 @@ class NunchakuFluxAdapter(LoraMixin, Flux):
                 y = torch.zeros(img.shape[0], self.params.vec_in_dim, device=img.device, dtype=img.dtype)
             kwargs["pooled_projections"] = y[:, : self.params.vec_in_dim]
         return self._run_transformer(**kwargs)[0]
+
+    def _reference_forward(self, kwargs, indices, patches):
+        """Keep the cache on ComfyUI's FluxKVCache patch so cleanup ends its lifetime."""
+        owner = None
+        if patches:
+            hooks = patches.get("attn1_patch", ())
+            if (set(patches) - {"attn1_patch", "post_input"} or len(hooks) != 1
+                    or type(hooks[0]).__name__ != "KV_Attn_Input"
+                    or len(patches.get("post_input", ())) > 1):
+                raise ValueError("Klein KV supports only the native FluxKVCache patch")
+            owner = hooks[0]
+
+        img, ids = kwargs["hidden_states"], kwargs["img_ids"]
+        if len(indices) != 1 or indices[0][1] != img.shape[1] or not 0 < indices[0][0] < img.shape[1]:
+            raise ValueError("Expected one trailing range of FLUX.2 reference tokens")
+        start = indices[0][0]
+        ref, ref_ids = img[:, start:], ids[start:]
+        kwargs["timestep"] = kwargs["timestep"][:img.shape[0]]
+        # Only the reference stream attends solely to itself. Changes to the target,
+        # text or denoising step leave its K/V valid.
+        key = (id(self.transformer), self._applied_loras, ref.device, ref.dtype, ref.shape)
+        previous = owner.cache.get("quant_rocm") if owner is not None else None
+        if (previous is not None and previous[0] == key and torch.equal(previous[1], ref)
+                and torch.equal(previous[2], ref_ids)):
+            return self._run_transformer(
+                **dict(kwargs, hidden_states=img[:, :start], img_ids=ids[:start]),
+                kv_cache_mode="cached", kv_cache=previous[3],
+            )[0]
+        if owner is not None:
+            owner.cache.pop("quant_rocm", None)
+        kwargs.update(hidden_states=torch.cat((ref, img[:, :start]), 1), img_ids=torch.cat((ref_ids, ids[:start])))
+        out, cache = self._run_transformer(**kwargs, kv_cache_mode="extract", num_ref_tokens=ref.shape[1])
+        if owner is not None:
+            owner.cache["quant_rocm"] = key, ref.clone(), ref_ids.clone(), cache
+        return out

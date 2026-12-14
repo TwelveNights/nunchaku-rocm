@@ -15,6 +15,7 @@ from typing import Any, Dict, Optional, Tuple, Union
 import torch
 from diffusers.models.modeling_outputs import Transformer2DModelOutput
 from diffusers.models.transformers.transformer_flux2 import (
+    _flux2_kv_causal_attention,
     Flux2Attention,
     Flux2FeedForward,
     Flux2ParallelSelfAttention,
@@ -36,13 +37,36 @@ from .utils import add_control
 from .utils import NunchakuModelLoaderMixin, patch_scale_key
 
 
-def _attention(query: torch.Tensor, key: torch.Tensor, value: torch.Tensor, heads: int, head_dim: int) -> torch.Tensor:
+def _attention(
+    query: torch.Tensor,
+    key: torch.Tensor,
+    value: torch.Tensor,
+    heads: int,
+    head_dim: int,
+    *,
+    attention_mask=None,
+    kv_cache=None,
+    kv_cache_mode=None,
+    num_ref_tokens=0,
+    num_txt_tokens=0,
+) -> torch.Tensor:
     """(B, T, heads * head_dim) Q/K/V -> (B, T, heads * head_dim) attention output."""
+    if kv_cache_mode is not None:
+        if attention_mask is not None:
+            raise ValueError("FLUX.2 KV caching cannot be combined with attention masks")
+        q, k, v = (x.unflatten(-1, (heads, head_dim)) for x in (query, key, value))
+        if kv_cache_mode == "extract":
+            refs = slice(num_txt_tokens, num_txt_tokens + num_ref_tokens)
+            kv_cache.store(k[:, refs].clone(), v[:, refs].clone())
+            kv_cache = None
+        else:
+            num_ref_tokens = 0
+        return _flux2_kv_causal_attention(q, k, v, num_txt_tokens, num_ref_tokens, kv_cache).flatten(2)
     batch_size = query.shape[0]
     query = query.view(batch_size, -1, heads, head_dim).transpose(1, 2)
     key = key.view(batch_size, -1, heads, head_dim).transpose(1, 2)
     value = value.view(batch_size, -1, heads, head_dim).transpose(1, 2)
-    hidden_states = scaled_dot_product_attention(query, key, value)
+    hidden_states = scaled_dot_product_attention(query, key, value, attn_mask=attention_mask)
     return hidden_states.transpose(1, 2).reshape(batch_size, -1, heads * head_dim)
 
 
@@ -133,9 +157,14 @@ class NunchakuFlux2Attention(Flux2Attention):
         tuple of torch.Tensor
             (image output, text output).
         """
-        if attention_mask is not None:
-            raise NotImplementedError("attention_mask is not supported")
-        rotary_emb_img, rotary_emb_txt = image_rotary_emb
+        if kwargs.get("kv_cache_mode") is not None:
+            # The upstream KV path provides one (cos, sin) pair for [text, reference, target].
+            txt = encoder_hidden_states.shape[1]
+            kwargs["num_txt_tokens"] = txt
+            rotary_emb_img = _pack_rotary_emb(tuple(x[txt:] for x in image_rotary_emb))
+            rotary_emb_txt = _pack_rotary_emb(tuple(x[:txt] for x in image_rotary_emb))
+        else:
+            rotary_emb_img, rotary_emb_txt = image_rotary_emb
 
         qkv = fused_qkv_norm_rottary(hidden_states, self.to_qkv, self.norm_q, self.norm_k, rotary_emb_img)
         qkv_context = fused_qkv_norm_rottary(
@@ -143,7 +172,9 @@ class NunchakuFlux2Attention(Flux2Attention):
         )
         # joint sequence is [text, image], as in diffusers
         qkv = torch.cat([qkv_context, qkv], dim=1)
-        hidden_states = _attention(*qkv.chunk(3, dim=-1), self.heads, self.head_dim)
+        hidden_states = _attention(
+            *qkv.chunk(3, dim=-1), self.heads, self.head_dim, attention_mask=attention_mask, **kwargs
+        )
 
         num_txt_tokens = encoder_hidden_states.shape[1]
         encoder_hidden_states, hidden_states = hidden_states[:, :num_txt_tokens], hidden_states[:, num_txt_tokens:]
@@ -246,10 +277,12 @@ class NunchakuFlux2ParallelSelfAttention(Flux2ParallelSelfAttention):
         -------
         torch.Tensor, shape (B, T_txt + T_img, C)
         """
-        if attention_mask is not None:
-            raise NotImplementedError("attention_mask is not supported")
+        if kwargs.get("kv_cache_mode") is not None:
+            image_rotary_emb = _pack_rotary_emb(image_rotary_emb)
         qkv = fused_qkv_norm_rottary(hidden_states, self.qkv_proj, self.norm_q, self.norm_k, image_rotary_emb)
-        attn_output = _attention(*qkv.chunk(3, dim=-1), self.heads, self.head_dim)
+        attn_output = _attention(
+            *qkv.chunk(3, dim=-1), self.heads, self.head_dim, attention_mask=attention_mask, **kwargs
+        )
         if self.swiglu_fused:
             mlp_out = fused_swiglu_mlp(hidden_states, self.mlp_fc1, self.mlp_fc2)
         else:
@@ -304,8 +337,7 @@ class NunchakuFlux2Transformer2DModel(Flux2Transformer2DModel, NunchakuModelLoad
     Nunchaku-optimized Flux2Transformer2DModel (FLUX.2 [klein] 4B/9B, ...).
 
     Supports the standard forward path used by ``Flux2KleinPipeline`` (text-to-image and reference-image editing,
-    where reference latents are concatenated into ``hidden_states``). The reference-KV-cache modes used by
-    ``Flux2KleinKVPipeline`` are not supported.
+    where reference latents are concatenated into ``hidden_states``). Reference KV caching delegates zero-time modulation and cache indexing to Diffusers.
     """
 
     def _patch_model(self, **kwargs):
@@ -438,7 +470,7 @@ class NunchakuFlux2Transformer2DModel(Flux2Transformer2DModel, NunchakuModelLoad
         return_dict : bool, optional
             Whether to return a Transformer2DModelOutput (default: True).
         kv_cache, kv_cache_mode, num_ref_tokens, ref_fixed_timestep
-            Reference-KV-cache arguments (``Flux2KleinKVPipeline``). Not supported.
+            Reference-KV-cache arguments for Flux2KleinKVPipeline.
 
         Returns
         -------
@@ -446,9 +478,28 @@ class NunchakuFlux2Transformer2DModel(Flux2Transformer2DModel, NunchakuModelLoad
             Output sample tensor or output tuple.
         """
         if kv_cache is not None or kv_cache_mode is not None or num_ref_tokens:
-            raise NotImplementedError("Reference KV caching (Flux2KleinKVPipeline) is not supported")
-        if joint_attention_kwargs:
-            raise NotImplementedError("joint_attention_kwargs is not supported")
+            if controlnet_block_samples or controlnet_single_block_samples or joint_attention_kwargs:
+                raise ValueError("FLUX.2 KV caching requires unmodified attention and no control residuals")
+            if kv_cache_mode == "extract":
+                if not 0 < num_ref_tokens < hidden_states.shape[1]:
+                    raise ValueError("Expected [reference, target] tokens for FLUX.2 KV extraction")
+            elif kv_cache_mode != "cached" or kv_cache is None:
+                raise ValueError("Provide extract mode or a populated FLUX.2 KV cache in cached mode")
+            return super().forward(
+                hidden_states=hidden_states,
+                encoder_hidden_states=encoder_hidden_states,
+                timestep=timestep,
+                img_ids=img_ids,
+                txt_ids=txt_ids,
+                guidance=guidance,
+                return_dict=return_dict,
+                kv_cache=kv_cache,
+                kv_cache_mode=kv_cache_mode,
+                num_ref_tokens=num_ref_tokens,
+                ref_fixed_timestep=ref_fixed_timestep,
+            )
+        if set(joint_attention_kwargs or {}) - {"attention_mask"}:
+            raise NotImplementedError("Only joint attention masks are supported")
 
         num_txt_tokens = encoder_hidden_states.shape[1]
 
@@ -486,6 +537,7 @@ class NunchakuFlux2Transformer2DModel(Flux2Transformer2DModel, NunchakuModelLoad
                 temb_mod_img=double_stream_mod_img,
                 temb_mod_txt=double_stream_mod_txt,
                 image_rotary_emb=(rotary_emb_img, rotary_emb_txt),
+                joint_attention_kwargs=joint_attention_kwargs,
             )
 
             hidden_states = add_control(hidden_states, controlnet_block_samples, i)
@@ -496,6 +548,7 @@ class NunchakuFlux2Transformer2DModel(Flux2Transformer2DModel, NunchakuModelLoad
                 encoder_hidden_states=None,
                 temb_mod=single_stream_mod,
                 image_rotary_emb=rotary_emb_single,
+                joint_attention_kwargs=joint_attention_kwargs,
             )
             hidden_states = add_control(hidden_states, controlnet_single_block_samples, i, num_txt_tokens)
         hidden_states = hidden_states[:, num_txt_tokens:, ...]

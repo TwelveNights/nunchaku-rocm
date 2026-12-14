@@ -1,4 +1,5 @@
 """Check both the source install and the actual Manager checkout, including CPU-only CI."""
+
 import importlib.util
 import os
 import sys
@@ -71,8 +72,15 @@ def test_qwen_references_mask_and_control(pack):
     context = torch.zeros(2, 3, 64)
     options = {}
     for refs in ([], [image], [image, image[..., :2, :]]):
-        out = adapter(image, timestep, context, ref_latents=refs, transformer_options=options,
-                      attention_mask=torch.tensor([[1, 0, 1]] * 2), control={"input": [torch.ones(2, 4, 64)]})
+        out = adapter(
+            image,
+            timestep,
+            context,
+            ref_latents=refs,
+            transformer_options=options,
+            attention_mask=torch.tensor([[1, 0, 1]] * 2),
+            control={"input": [torch.ones(2, 4, 64)]},
+        )
         last = calls[-1]
         assert last.get("timestep_zero_index") == (4 if refs else None)
         assert last["temb"].tolist() == timestep.tolist() + ([0, 0] if refs else [])
@@ -83,3 +91,43 @@ def test_qwen_references_mask_and_control(pack):
     assert options == {}
     plain = adapter(image, timestep, context)
     torch.testing.assert_close(plain, out - 1)
+
+
+def test_klein_cache_scope_and_invalidation(pack):
+    from manager_pack.adapter import NunchakuFluxAdapter
+
+    class KV_Attn_Input:
+        def __init__(self):
+            self.cache = {}
+
+    owner = KV_Attn_Input()
+    adapter = NunchakuFluxAdapter.__new__(NunchakuFluxAdapter)
+    nn.Module.__init__(adapter)
+    adapter._init_loras()
+    modes = []
+    img = torch.randn(2, 5, 8)
+    ids = torch.arange(5)[:, None]
+
+    def transform(hidden_states, timestep, kv_cache_mode, **kw):
+        modes.append(kv_cache_mode)
+        assert timestep.shape == (2,)
+        if kv_cache_mode == "extract":
+            torch.testing.assert_close(hidden_states[:, :2], img[:, 3:])
+        return hidden_states[:, -3:], object()
+
+    adapter.transformer = transform
+    for change in (None, "target", "reference", "position", "lora", "cleanup"):
+        if change == "target":
+            img[:, :3] += 1
+        elif change == "reference":
+            img[:, 3:] += 1
+        elif change == "position":
+            ids[4] += 1
+        elif change == "lora":
+            adapter._applied_loras = ("new",)
+        elif change == "cleanup":
+            owner.cache.clear()
+        kwargs = dict(hidden_states=img, img_ids=ids, timestep=torch.rand(4))
+        out = adapter._reference_forward(kwargs, [[3, 5]], {"attn1_patch": [owner]})
+        torch.testing.assert_close(out, img[:, :3])
+    assert modes == ["extract", "cached"] + ["extract"] * 4
