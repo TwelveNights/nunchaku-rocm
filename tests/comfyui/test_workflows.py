@@ -91,7 +91,11 @@ def test_prompt_links_and_models(name):
             continue
         models = {m["name"]: m for m in props.get("models", [])}
         for key, value in node["inputs"].items():
-            if not isinstance(value, str) or not value.endswith(".safetensors") or value == "klein-amd.safetensors":
+            if not isinstance(value, str) or not value.endswith(".safetensors"):
+                continue
+            if value.endswith("-amd.safetensors"):
+                assert node["class_type"] == "QuantRocmLoader"
+                assert name + ".safetensors" == value and value not in models
                 continue
             assert models[value]["url"].startswith("https://huggingface.co/")
             directory = {

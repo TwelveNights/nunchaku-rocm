@@ -1,0 +1,26 @@
+{
+  "sdxl-realvisxl-lightning-amd": {
+    "repo": "SG161222/RealVisXL_V5.0_Lightning",
+    "revision": "f4454158cedaab9f0688c199561d6c92525f3a85",
+    "path": "RealVisXL_V5.0_Lightning_fp16.safetensors",
+    "bytes": 6938065512,
+    "sha256": "fabcadd9330dcc4f9702063428d40b9d4d07168d8acefc819b8d1d9db466b3ec",
+    "license": "openrail++"
+  },
+  "sdxl-juggernaut-xl-amd": {
+    "repo": "RunDiffusion/Juggernaut-XL-v9",
+    "revision": "cf419233522daa0b9ea36c3aff98fa2cab1fb0fb",
+    "path": "Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors",
+    "bytes": 7105348188,
+    "sha256": "c9e3e68f89b8e38689e1097d4be4573cf308de4e3fd044c64ca697bdb4aa8bca",
+    "license": "creativeml-openrail-m"
+  },
+  "sdxl-animagine-xl-amd": {
+    "repo": "cagliostrolab/animagine-xl-3.1",
+    "revision": "483f0c322568ed13697ed01dd0be07204746d12b",
+    "path": "animagine-xl-3.1.safetensors",
+    "bytes": 6938325776,
+    "sha256": "e3c47aedb06418c6c331443cd89f2b3b3b34b7ed2102a3d4c4408a8d35aad6b0",
+    "license": "openrail++"
+  }
+}

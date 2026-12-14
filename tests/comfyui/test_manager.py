@@ -144,10 +144,12 @@ def test_offline_catalog(tmp_path):
     preflight = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(preflight)
     catalog = json.loads((MANAGER / "docs/sources.json").read_text(encoding="utf8"))
-    seen = set()
+    seen, local = set(), set()
     for template in (MANAGER / "example_workflows").glob("*.json"):
         for _, name, url in preflight.requirements(template):
-            if name == "klein-amd.safetensors":
+            if name.endswith("-amd.safetensors"):
+                assert name == template.stem + ".safetensors" and "Create locally" in url
+                local.add(template.stem)
                 continue
             seen.add(name)
             entry = catalog[name]
@@ -157,6 +159,8 @@ def test_offline_catalog(tmp_path):
             assert re.fullmatch("[a-f0-9]{64}", entry["sha256"])
             assert entry["bytes"] > 0 and entry["license"]
     assert seen == catalog.keys()
+    recipes = json.loads((ROOT / "docs/quant-rocm/sdxl-inputs.json").read_text(encoding="utf8"))
+    assert local == {"klein-amd", *recipes}
 
     file = tmp_path / "example"
     info = {"sha256": hashlib.sha256(b"test").hexdigest(), "bytes": 4}
