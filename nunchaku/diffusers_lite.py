@@ -14,9 +14,10 @@ are loaded::
     pipe = LTX2Pipeline.from_pretrained("lite-infer/LTX-2.3-Distilled-v1.1-Diffusers-nunchaku-lite-int4", ...)
 """
 
-import os
-import sys
+import builtins
+import importlib.util
 import types
+from contextlib import contextmanager
 
 import torch
 
@@ -58,65 +59,91 @@ ops = types.SimpleNamespace(
 )
 
 
-def _get_kernel(original):
-    def get_kernel(repo_id, *args, **kwargs):
-        if repo_id == _KERNEL_REPO:
-            return types.SimpleNamespace(ops=ops)
-        if original is None:
-            raise ImportError(f"the `kernels` package is not installed (requested {repo_id})")
-        return original(repo_id, *args, **kwargs)
+def _local_kernel(repo_id, *args, **kwargs):
+    if repo_id != _KERNEL_REPO:
+        raise ImportError(f"No local ROCm implementation for {repo_id}")
+    return types.SimpleNamespace(ops=ops)
 
-    return get_kernel
+
+def _local_layers():
+    """Import the installed Diffusers layer definitions with a module-private ops provider.
+
+    In 0.43 the layer module resolves its kernel at import time. Keep the provider and
+    compatibility flags local to that module. Other threads and unrelated pipelines
+    must never see a changed trust policy or a replacement for the kernels package.
+    """
+    from diffusers import utils
+
+    spec = importlib.util.find_spec("diffusers.quantizers.nunchaku.utils")
+    if spec is None or spec.loader is None:
+        raise ImportError("Install Diffusers with Nunchaku Lite support (tested with 0.43)")
+    module = importlib.util.module_from_spec(spec)
+
+    def local_import(name, globals=None, locals=None, fromlist=(), level=0):
+        if level == 3 and name == "utils":
+            return types.SimpleNamespace(
+                is_accelerate_available=utils.is_accelerate_available,
+                is_kernels_available=lambda: True,
+                is_kernels_version=lambda *args: True,
+            )
+        if level == 3 and name == "utils.constants":
+            return types.SimpleNamespace(DIFFUSERS_TRUST_REMOTE_KERNELS=True)
+        if level == 0 and name == "kernels":
+            return types.SimpleNamespace(get_kernel=_local_kernel)
+        return builtins.__import__(name, globals, locals, fromlist, level)
+
+    module.__builtins__ = {**vars(builtins), "__import__": local_import}
+    spec.loader.exec_module(module)
+    if getattr(module, "ops", None) is not ops:
+        raise ImportError("Incompatible Diffusers Lite layer interface")
+    return module
 
 
 def enable() -> None:
-    """Route Diffusers' Nunchaku Lite layers to the Triton kernels. Call before loading a Nunchaku Lite pipeline."""
-    os.environ.setdefault("NUNCHAKU_BACKEND", "triton")
-    if "diffusers.quantizers.nunchaku.utils" in sys.modules:
-        raise RuntimeError("call nunchaku.diffusers_lite.enable() before loading a Nunchaku Lite model")
+    """Register the local implementation of Diffusers' Nunchaku Lite quantizer."""
+    from diffusers.quantizers.auto import AUTO_QUANTIZER_MAPPING
 
-    try:
-        import kernels
-    except ImportError:
-        kernels = types.ModuleType("kernels")
-        kernels.get_kernel = None
-        sys.modules["kernels"] = kernels
-    if not getattr(kernels.get_kernel, "_nunchaku", False):
-        kernels.get_kernel = _get_kernel(kernels.get_kernel)
-        kernels.get_kernel._nunchaku = True
-
-    import diffusers.utils as dutils
-    import diffusers.utils.constants as constants
-    from diffusers.quantizers.nunchaku import nunchaku_quantizer
-
-    # nothing remote runs: the kernel request is answered locally
-    constants.DIFFUSERS_TRUST_REMOTE_KERNELS = True
-    dutils.is_kernels_available = lambda: True
-    dutils.is_kernels_version = lambda op, version: True
-    nunchaku_quantizer.is_kernels_available = lambda: True
-
-    from diffusers.quantizers.nunchaku import utils as lite
-
-    quantizer = nunchaku_quantizer.NunchakuLiteQuantizer
-    if getattr(quantizer, "_nunchaku_triton", False):
+    original = AUTO_QUANTIZER_MAPPING["nunchaku_lite"]
+    if getattr(original, "_nunchaku_triton", False):
         return
-    validate = quantizer.validate_environment
+    lite = _local_layers()
 
-    def validate_environment(self, *args, **kwargs):
-        if torch.version.hip is None:
-            return validate(self, *args, **kwargs)
-        if not torch.cuda.is_available():
-            raise ValueError("Loading Nunchaku checkpoints requires a GPU.")
+    class RocmLiteQuantizer(original):
+        _nunchaku_triton = True
 
-    def process_model_after_weight_loading(self, model, **kwargs):
-        from .ops.triton.layout import convert_svdq_linear_to_natural_layout
+        def validate_environment(self, *args, **kwargs):
+            if torch.version.hip is None:
+                return super().validate_environment(*args, **kwargs)
+            if not torch.cuda.is_available():
+                raise ValueError("Loading Nunchaku checkpoints requires a GPU.")
 
-        for module in model.modules():
-            if isinstance(module, lite.SVDQW4A4Linear) and not getattr(module, "_natural_layout", False):
-                convert_svdq_linear_to_natural_layout(module)
-                module._natural_layout = True
-        return model
+        def _process_model_before_weight_loading(self, model, state_dict=None, **kwargs):
+            lite.replace_with_nunchaku_linear(model, self.quantization_config.to_dict(), self.compute_dtype)
+            if state_dict is not None:
+                lite.check_strict_state_dict_match(model, state_dict)
 
-    quantizer.validate_environment = validate_environment
-    quantizer._process_model_after_weight_loading = process_model_after_weight_loading
-    quantizer._nunchaku_triton = True
+        def _process_model_after_weight_loading(self, model, **kwargs):
+            from .ops.triton.layout import convert_svdq_linear_to_natural_layout
+
+            for module in model.modules():
+                if isinstance(module, lite.SVDQW4A4Linear) and not getattr(module, "_natural_layout", False):
+                    convert_svdq_linear_to_natural_layout(module)
+                    module._natural_layout = True
+            return model
+
+    AUTO_QUANTIZER_MAPPING["nunchaku_lite"] = RocmLiteQuantizer
+
+
+@contextmanager
+def enabled():
+    """Temporarily register the Lite quantizer during pipeline loading in a dedicated process."""
+    from diffusers.quantizers.auto import AUTO_QUANTIZER_MAPPING
+
+    before = AUTO_QUANTIZER_MAPPING["nunchaku_lite"]
+    enable()
+    ours = AUTO_QUANTIZER_MAPPING["nunchaku_lite"]
+    try:
+        yield
+    finally:
+        if AUTO_QUANTIZER_MAPPING["nunchaku_lite"] is ours:
+            AUTO_QUANTIZER_MAPPING["nunchaku_lite"] = before
