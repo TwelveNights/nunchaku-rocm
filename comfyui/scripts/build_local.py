@@ -56,6 +56,8 @@ def build(pack, out):
             "NOTICE",
             "*.md",
             "docs/*.md",
+            "docs/sources.json",
+            "example_workflows/*.jpg",
             "assets/*.png",
             "assets/*.jpg",
             "example_workflows/*.json",
@@ -64,7 +66,15 @@ def build(pack, out):
                 if path.is_file() and not path.is_symlink():
                     archive.write(path, path.relative_to(pack))
         check(archive.namelist())
-        required = {"install.py", "__init__.py", "LICENSE", "pyproject.toml", "assets/icon.png", "requirements.txt"}
+        required = {
+            "install.py",
+            "__init__.py",
+            "LICENSE",
+            "pyproject.toml",
+            "assets/icon.png",
+            "requirements.txt",
+            "docs/sources.json",
+        }
         required.update("example_workflows/" + p.name for p in (ROOT / "comfyui/workflows").glob("*.json"))
         if missing := required.difference(archive.namelist()):
             raise ValueError(f"Missing node files {missing}")

@@ -131,3 +131,35 @@ def test_klein_cache_scope_and_invalidation(pack):
         out = adapter._reference_forward(kwargs, [[3, 5]], {"attn1_patch": [owner]})
         torch.testing.assert_close(out, img[:, :3])
     assert modes == ["extract", "cached"] + ["extract"] * 4
+
+
+@pytest.mark.skipif(not MANAGER.is_dir(), reason="set QUANT_ROCM_PACK")
+def test_offline_catalog(tmp_path):
+    import hashlib
+    import json
+    import re
+    from urllib.parse import unquote
+
+    spec = importlib.util.spec_from_file_location("preflight", MANAGER / "preflight.py")
+    preflight = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(preflight)
+    catalog = json.loads((MANAGER / "docs/sources.json").read_text(encoding="utf8"))
+    seen = set()
+    for template in (MANAGER / "example_workflows").glob("*.json"):
+        for _, name, url in preflight.requirements(template):
+            if name == "klein-amd.safetensors":
+                continue
+            seen.add(name)
+            entry = catalog[name]
+            assert url.startswith(f"https://huggingface.co/{entry['repo']}/resolve/")
+            assert unquote(url).split("?")[0].endswith("/" + entry["path"])
+            assert re.fullmatch("[a-f0-9]{40}", entry["revision"])
+            assert re.fullmatch("[a-f0-9]{64}", entry["sha256"])
+            assert entry["bytes"] > 0 and entry["license"]
+    assert seen == catalog.keys()
+
+    file = tmp_path / "example"
+    info = {"sha256": hashlib.sha256(b"test").hexdigest(), "bytes": 4}
+    for data, expected in [(b"test", True), (b"tes", False), (b"tesT", False)]:
+        file.write_bytes(data)
+        assert preflight.verify_file(file, info) is expected
