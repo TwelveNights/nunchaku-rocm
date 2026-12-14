@@ -24,7 +24,35 @@ python comfyui/scripts/run_workflows.py --comfy "$C" --runs 6 --out results \
 python comfyui/scripts/check_outputs.py klein.images/source-run1.png results/klein-amd-run1.png
 ```
 
-On ROCm, PyTorch spells the accelerator `cuda`. Check `torch.version.hip` before running. The capture script substitutes a native UNETLoader for node 1, adds a temporary model wrapper and launches a private ComfyUI process. It removes hooks even if interrupted. The example uses the prompt “A cat holding a sign that says hello world, photo”, seed 0, 1024², Euler, Flux2Scheduler and four model calls. Use `--prompt` to replace nonempty CLIPTextEncode strings, or edit a copy of the API prompt. One graph supplies the calibration set. Pick a representative input and check other seeds and prompts afterwards. Keep local prompts private. The graph and seed are embedded in the stats and final metadata.
+On ROCm, PyTorch spells the accelerator `cuda`. Check `torch.version.hip` before running. The capture script substitutes a native UNETLoader for node 1, adds a temporary model wrapper and launches a private ComfyUI process. It removes hooks even if interrupted. The example uses the prompt “A cat holding a sign that says hello world, photo”, seed 0, 1024², Euler, Flux2Scheduler and four model calls. Use `--prompt` to replace nonempty CLIPTextEncode or CLIPTextEncodeSDXL strings, or edit a copy of the API prompt. One graph supplies the calibration set. Pick a representative input and check other seeds and prompts afterwards. Keep local prompts private. The graph and seed are embedded in the stats and final metadata.
+
+## Export a full SDXL fine-tune
+
+Use an original FP16 safetensors checkpoint with native `model.diffusion_model.` names and standard epsilon prediction. The recipes below use the same standalone `clip_l.safetensors`, `clip_g.safetensors` and `sdxl_vae.safetensors` on both runs. The checkpoint's embedded encoders and VAE are outside the comparison. Save the chosen original in the diffusion model directory for this UNETLoader procedure, or expose its directory through extra model paths. Keep the original intact. Check [pinned inputs and SHA-256](sdxl-inputs.json) and the upstream terms.
+
+| Original | Workflow name | Sampler, schedule, steps and CFG |
+| --- | --- | --- |
+| [RealVisXL V5.0 Lightning FP16](https://huggingface.co/SG161222/RealVisXL_V5.0_Lightning) | `sdxl-realvisxl-lightning-amd` | DPM++ SDE, Karras, 5, 1.5 |
+| [Juggernaut XL v9 RunDiffusion Photo v2](https://huggingface.co/RunDiffusion/Juggernaut-XL-v9) | `sdxl-juggernaut-xl-amd` | DPM++ 2M, Karras, 30, 5 |
+| [Animagine XL 3.1](https://huggingface.co/cagliostrolab/animagine-xl-3.1) | `sdxl-animagine-xl-amd` | Euler ancestral, normal, 25, 6 |
+
+Set `C`, `D` and `HF_HUB_OFFLINE` as in the Klein recipe. Select a row by workflow name. This example checks the full input digest before capture. It uses a separate stats path, output file and ComfyUI process for each model.
+
+```sh
+WF=sdxl-realvisxl-lightning-amd
+SRC=$(python -c 'import json,sys; print(json.load(open("docs/quant-rocm/sdxl-inputs.json"))[sys.argv[1]]["path"])' "$WF")
+DIGEST=$(python -c 'import json,sys; print(json.load(open("docs/quant-rocm/sdxl-inputs.json"))[sys.argv[1]]["sha256"])' "$WF")
+printf '%s  %s\n' "$DIGEST" "$D/$SRC" | sha256sum -c - || exit 1
+python comfyui/scripts/calibrate.py --comfy "$C" --model "$SRC" --calls 4 --seed 0 \
+  --include '\.transformer_blocks\.[0-9]+\.(attn[12]|ff)\.' \
+  --workflow "comfyui/workflows/$WF.json" --stats "$WF.stats"
+python -m nunchaku.quantization export "$D/$SRC" "$WF.stats" "$D/$WF.safetensors" \
+  --sdxl --device cuda --group 64 --rank 32 --seed 0
+python comfyui/scripts/run_workflows.py --comfy "$C" --runs 1 --out "$WF" "comfyui/workflows/$WF.json"
+python comfyui/scripts/check_outputs.py "$WF.images/source-run1.png" "$WF/$WF-run1.png"
+```
+
+`--sdxl` checks the input, conditioning and cross-attention dimensions and rejects explicit velocity and EDM markers. It strips the UNet prefix during export. It records the original file digest and excludes the full checkpoint's thumbnails, merge history, unrelated weights and stale hashes. Retain the original license and credit. The recipe targets the 700 attention and feed-forward linear layers in the inspected models. Convolutions and unselected tensors stay dense. The output is a private **diffusion model** for the calibrated loader. The template expects the exact `$WF.safetensors` name. These cases do not validate arbitrary merged checkpoints, alternative prediction types, VAE variants or LoRA merging on the packed model.
 
 ## Bounds and recovery
 
