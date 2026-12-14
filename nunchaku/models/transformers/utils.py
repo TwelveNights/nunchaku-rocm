@@ -15,11 +15,7 @@ from torch import nn
 from ...utils import load_state_dict_in_safetensors
 from ..linear import SVDQW4A4Linear
 
-# Get log level from environment variable (default to INFO)
-log_level = os.getenv("LOG_LEVEL", "INFO").upper()
 
-# Configure logging
-logging.basicConfig(level=getattr(logging, log_level, logging.INFO), format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
 

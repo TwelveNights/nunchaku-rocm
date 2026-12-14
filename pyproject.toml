@@ -8,7 +8,7 @@ requires = [
 
 [project]
 name = "nunchaku-rocm"
-description = "AMD ROCm/Triton fork of Nunchaku (SVDQuant) — adds a portable Triton kernel backend so quantized diffusion models run on AMD GPUs without the NVIDIA-only CUDA extension. Derivative of https://github.com/nunchaku-ai/nunchaku."
+description = "Quant ROCm backend. AMD ROCm/Triton fork of Nunchaku (SVDQuant) — adds a portable Triton kernel backend so quantized diffusion models run on AMD GPUs without the NVIDIA-only CUDA extension. Derivative of https://github.com/nunchaku-ai/nunchaku."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
@@ -24,7 +24,7 @@ classifiers = [
 dynamic = [ "version" ]
 dependencies = [
   "accelerate>=1.9",
-  "diffusers>=0.36",
+  "diffusers>=0.43",
   "einops",
   "huggingface-hub>=0.34",
   "peft>=0.17",
@@ -38,7 +38,7 @@ optional-dependencies.ci = [
   "cache-dit==1.1.9",
   "controlnet-aux==0.0.10",
   "datasets==3.6",
-  "diffusers==0.36",
+  "diffusers==0.43",
   "huggingface-hub==0.34",
   "peft==0.17",
   "pytest==8.4.2",

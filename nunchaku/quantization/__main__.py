@@ -55,7 +55,7 @@ def export(args):
             raise ValueError("Refusing to requantize an already quantized checkpoint")
         shards = []
         for i, name in enumerate(selected):
-            path = work / f"{i}.safetensors"
+            path = work / f"{i}.stage"
             if not path.exists():
                 data, err = quantize(
                     source.get_tensor(name + ".weight").to(args.device),
