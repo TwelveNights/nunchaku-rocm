@@ -114,10 +114,17 @@ def unpack_weight_packed_nibbles(packed: torch.Tensor, n: int, k: int, bits: int
     to 4-bit codes.
     """
     assert bits == 4, "packed-nibble output is only defined for 4-bit codes"
-    codes = unpack_weight(packed, n, k, bits=bits)
-    lo = codes[:, 0::2]
-    hi = codes[:, 1::2]
-    return (lo | (hi << 4)).to(torch.uint8)
+    # The packer moves complete int32 registers. Each register contains eight
+    # consecutive columns, so the low/high pairs are already in the right order.
+    # Permute the words directly, avoiding two full N*K int32 temporaries.
+    p = NunchakuWeightPacker(bits=bits)
+    if packed.element_size() != 1 or packed.shape != (n, k // 2) or n % p.mem_n or k % (p.mem_k * p.num_k_unrolls):
+        raise ValueError(f"Invalid Nunchaku INT4 weight shape {packed.shape} for ({n}, {k})")
+    words = packed.contiguous().view(torch.int32).reshape(
+        n // p.mem_n, k // p.mem_k, p.num_k_packs, p.num_n_packs,
+        p.num_n_lanes, p.num_k_lanes, p.n_pack_size, p.k_pack_size
+    )
+    return words.permute(0, 3, 6, 4, 1, 2, 7, 5).contiguous().view(torch.uint8).reshape(n, k // 2)
 
 
 def unpack_scale(packed: torch.Tensor, n: int, group_size: int, bits: int = 4, warp_n: int = 128) -> torch.Tensor:
