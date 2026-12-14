@@ -1,0 +1,3422 @@
+[
+  {
+    "mode": "default",
+    "baseline": {
+      "workload": "flux.2-klein-4b",
+      "startup_s": 9.1,
+      "wall_s": [
+        73.08,
+        3.15,
+        3.08,
+        3.12,
+        3.23,
+        3.15
+      ],
+      "warm_s": 3.15,
+      "mad_s": 0.03,
+      "peak_gib": [
+        11.01,
+        10.56,
+        10.52,
+        10.52,
+        11.02,
+        11.04
+      ],
+      "metrics": [
+        {
+          "wall": 72.81598920000397,
+          "stages": [
+            [
+              "VAELoader",
+              0.06986
+            ],
+            [
+              "EmptyFlux2LatentImage",
+              0.00113
+            ],
+            [
+              "Flux2Scheduler",
+              0.00067
+            ],
+            [
+              "KSamplerSelect",
+              0.00075
+            ],
+            [
+              "CLIPLoader",
+              0.20211
+            ],
+            [
+              "CLIPTextEncode",
+              14.03236
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00119
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              52.98054
+            ],
+            [
+              "CFGGuider",
+              0.00075
+            ],
+            [
+              "RandomNoise",
+              0.00036
+            ],
+            [
+              "SamplerCustomAdvanced",
+              4.37295
+            ],
+            [
+              "VAEDecode",
+              1.07375
+            ],
+            [
+              "SaveImage",
+              0.07328
+            ]
+          ],
+          "allocated": 3692237312,
+          "reserved": 3873439744,
+          "rss": 9939714048
+        },
+        {
+          "wall": 2.9281582000039634,
+          "stages": [
+            [
+              "RandomNoise",
+              0.0006
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.42475
+            ],
+            [
+              "VAEDecode",
+              0.42847
+            ],
+            [
+              "SaveImage",
+              0.07066
+            ]
+          ],
+          "allocated": 3692237312,
+          "reserved": 3873439744,
+          "rss": 9940586496
+        },
+        {
+          "wall": 2.9546670999989146,
+          "stages": [
+            [
+              "RandomNoise",
+              0.00049
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.4411
+            ],
+            [
+              "VAEDecode",
+              0.43868
+            ],
+            [
+              "SaveImage",
+              0.07041
+            ]
+          ],
+          "allocated": 3692237312,
+          "reserved": 3873439744,
+          "rss": 9940848640
+        },
+        {
+          "wall": 2.9482824000006076,
+          "stages": [
+            [
+              "RandomNoise",
+              0.00079
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.43587
+            ],
+            [
+              "VAEDecode",
+              0.43642
+            ],
+            [
+              "SaveImage",
+              0.07219
+            ]
+          ],
+          "allocated": 3692237312,
+          "reserved": 3873439744,
+          "rss": 9941245952
+        },
+        {
+          "wall": 2.9611901999960537,
+          "stages": [
+            [
+              "RandomNoise",
+              0.00051
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.44998
+            ],
+            [
+              "VAEDecode",
+              0.43427
+            ],
+            [
+              "SaveImage",
+              0.07285
+            ]
+          ],
+          "allocated": 3692237312,
+          "reserved": 3873439744,
+          "rss": 9921978368
+        },
+        {
+          "wall": 2.9545799999978044,
+          "stages": [
+            [
+              "RandomNoise",
+              0.00039
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.45231
+            ],
+            [
+              "VAEDecode",
+              0.43062
+            ],
+            [
+              "SaveImage",
+              0.06736
+            ]
+          ],
+          "allocated": 3692237312,
+          "reserved": 3873439744,
+          "rss": 9921986560
+        }
+      ]
+    },
+    "candidate": {
+      "workload": "flux.2-klein-4b",
+      "startup_s": 10.2,
+      "wall_s": [
+        66.41,
+        2.9,
+        2.89,
+        2.94,
+        3.01,
+        2.91
+      ],
+      "warm_s": 2.91,
+      "mad_s": 0.02,
+      "peak_gib": [
+        11.5,
+        10.51,
+        10.52,
+        10.73,
+        11.01,
+        10.52
+      ],
+      "metrics": [
+        {
+          "wall": 66.15529429999879,
+          "stages": [
+            [
+              "VAELoader",
+              0.08648
+            ],
+            [
+              "EmptyFlux2LatentImage",
+              0.00084
+            ],
+            [
+              "Flux2Scheduler",
+              0.00069
+            ],
+            [
+              "KSamplerSelect",
+              0.0006
+            ],
+            [
+              "CLIPLoader",
+              0.1857
+            ],
+            [
+              "CLIPTextEncode",
+              16.86713
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00136
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              43.77783
+            ],
+            [
+              "CFGGuider",
+              0.00053
+            ],
+            [
+              "RandomNoise",
+              0.00044
+            ],
+            [
+              "SamplerCustomAdvanced",
+              4.13213
+            ],
+            [
+              "VAEDecode",
+              1.02336
+            ],
+            [
+              "SaveImage",
+              0.07272
+            ]
+          ],
+          "allocated": 3692237312,
+          "reserved": 3873439744,
+          "rss": 9937088512
+        },
+        {
+          "wall": 2.7162982000008924,
+          "stages": [
+            [
+              "RandomNoise",
+              0.00045
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.25273
+            ],
+            [
+              "VAEDecode",
+              0.39529
+            ],
+            [
+              "SaveImage",
+              0.06476
+            ]
+          ],
+          "allocated": 3692237312,
+          "reserved": 3873439744,
+          "rss": 9938452480
+        },
+        {
+          "wall": 2.7326247000019066,
+          "stages": [
+            [
+              "RandomNoise",
+              0.00034
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.25952
+            ],
+            [
+              "VAEDecode",
+              0.39957
+            ],
+            [
+              "SaveImage",
+              0.07002
+            ]
+          ],
+          "allocated": 3692237312,
+          "reserved": 3873439744,
+          "rss": 9938964480
+        },
+        {
+          "wall": 2.733965100000205,
+          "stages": [
+            [
+              "RandomNoise",
+              0.0004
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.26423
+            ],
+            [
+              "VAEDecode",
+              0.39225
+            ],
+            [
+              "SaveImage",
+              0.07409
+            ]
+          ],
+          "allocated": 3692237312,
+          "reserved": 3873439744,
+          "rss": 9939296256
+        },
+        {
+          "wall": 2.729063699996914,
+          "stages": [
+            [
+              "RandomNoise",
+              0.00032
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.26176
+            ],
+            [
+              "VAEDecode",
+              0.39883
+            ],
+            [
+              "SaveImage",
+              0.06462
+            ]
+          ],
+          "allocated": 3692237312,
+          "reserved": 3873439744,
+          "rss": 9920163840
+        },
+        {
+          "wall": 2.7324717000010423,
+          "stages": [
+            [
+              "RandomNoise",
+              0.00048
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.26871
+            ],
+            [
+              "VAEDecode",
+              0.39662
+            ],
+            [
+              "SaveImage",
+              0.0636
+            ]
+          ],
+          "allocated": 3692237312,
+          "reserved": 3873439744,
+          "rss": 9920249856
+        }
+      ]
+    },
+    "speedup": 1.0824742268041236,
+    "memory_ratio": 1.0416666666666667,
+    "pixel_mse": [
+      94.8750228881836,
+      105.01409912109375,
+      699.8232421875,
+      225.8139190673828,
+      218.6798858642578,
+      745.10546875
+    ],
+    "ssim_y": [
+      0.9404394734025855,
+      0.9546128868404707,
+      0.8857842189368009,
+      0.9252170263303389,
+      0.9290008255621103,
+      0.8756721004162049
+    ]
+  },
+  {
+    "mode": "default",
+    "baseline": {
+      "workload": "flux.1-schnell",
+      "startup_s": 9.1,
+      "wall_s": [
+        184.6,
+        13.25,
+        9.23,
+        11.8,
+        11.91,
+        12.07
+      ],
+      "warm_s": 11.91,
+      "mad_s": 0.16,
+      "peak_gib": [
+        13.63,
+        11.88,
+        8.69,
+        10.63,
+        8.81,
+        8.85
+      ],
+      "metrics": [
+        {
+          "wall": 184.3461368000062,
+          "stages": [
+            [
+              "VAELoader",
+              0.0718
+            ],
+            [
+              "EmptySD3LatentImage",
+              0.0012
+            ],
+            [
+              "DualCLIPLoader",
+              0.20037
+            ],
+            [
+              "CLIPTextEncode",
+              19.96013
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00077
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              139.80523
+            ],
+            [
+              "KSampler",
+              15.71453
+            ],
+            [
+              "VAEDecode",
+              8.51961
+            ],
+            [
+              "SaveImage",
+              0.06797
+            ]
+          ],
+          "allocated": 7483250176,
+          "reserved": 9284091904,
+          "rss": 18327007232
+        },
+        {
+          "wall": 12.979634700001043,
+          "stages": [
+            [
+              "KSampler",
+              6.51455
+            ],
+            [
+              "VAEDecode",
+              6.40097
+            ],
+            [
+              "SaveImage",
+              0.06122
+            ]
+          ],
+          "allocated": 9257751552,
+          "reserved": 12270436352,
+          "rss": 15451119616
+        },
+        {
+          "wall": 9.035673099999258,
+          "stages": [
+            [
+              "KSampler",
+              5.84054
+            ],
+            [
+              "VAEDecode",
+              3.11773
+            ],
+            [
+              "SaveImage",
+              0.07514
+            ]
+          ],
+          "allocated": 9213731840,
+          "reserved": 12226396160,
+          "rss": 15493382144
+        },
+        {
+          "wall": 11.562528499998734,
+          "stages": [
+            [
+              "KSampler",
+              5.80738
+            ],
+            [
+              "VAEDecode",
+              5.69449
+            ],
+            [
+              "SaveImage",
+              0.05859
+            ]
+          ],
+          "allocated": 9257751552,
+          "reserved": 12270436352,
+          "rss": 15451660288
+        },
+        {
+          "wall": 11.667326999995566,
+          "stages": [
+            [
+              "KSampler",
+              5.8023
+            ],
+            [
+              "VAEDecode",
+              5.80091
+            ],
+            [
+              "SaveImage",
+              0.06152
+            ]
+          ],
+          "allocated": 9257751552,
+          "reserved": 12270436352,
+          "rss": 15451705344
+        },
+        {
+          "wall": 11.8121242000052,
+          "stages": [
+            [
+              "KSampler",
+              5.92866
+            ],
+            [
+              "VAEDecode",
+              5.82331
+            ],
+            [
+              "SaveImage",
+              0.05786
+            ]
+          ],
+          "allocated": 9257751552,
+          "reserved": 12270436352,
+          "rss": 15451709440
+        }
+      ]
+    },
+    "candidate": {
+      "workload": "flux.1-schnell",
+      "startup_s": 8.1,
+      "wall_s": [
+        174.01,
+        12.83,
+        9.44,
+        9.33,
+        9.24,
+        9.31
+      ],
+      "warm_s": 9.33,
+      "mad_s": 0.09,
+      "peak_gib": [
+        13.58,
+        11.18,
+        8.55,
+        8.59,
+        8.6,
+        8.59
+      ],
+      "metrics": [
+        {
+          "wall": 173.7425127999959,
+          "stages": [
+            [
+              "VAELoader",
+              0.06451
+            ],
+            [
+              "EmptySD3LatentImage",
+              0.00058
+            ],
+            [
+              "DualCLIPLoader",
+              0.14894
+            ],
+            [
+              "CLIPTextEncode",
+              19.86284
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00073
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              117.39039
+            ],
+            [
+              "KSampler",
+              26.42417
+            ],
+            [
+              "VAEDecode",
+              9.78514
+            ],
+            [
+              "SaveImage",
+              0.06116
+            ]
+          ],
+          "allocated": 7483250176,
+          "reserved": 9284091904,
+          "rss": 18376179712
+        },
+        {
+          "wall": 12.566370300002745,
+          "stages": [
+            [
+              "KSampler",
+              5.96179
+            ],
+            [
+              "VAEDecode",
+              6.53829
+            ],
+            [
+              "SaveImage",
+              0.06323
+            ]
+          ],
+          "allocated": 9257751552,
+          "reserved": 12270436352,
+          "rss": 15464468480
+        },
+        {
+          "wall": 9.208585200001835,
+          "stages": [
+            [
+              "KSampler",
+              6.02211
+            ],
+            [
+              "VAEDecode",
+              3.12675
+            ],
+            [
+              "SaveImage",
+              0.0573
+            ]
+          ],
+          "allocated": 9213731840,
+          "reserved": 12226396160,
+          "rss": 15506825216
+        },
+        {
+          "wall": 9.076579100001254,
+          "stages": [
+            [
+              "KSampler",
+              5.88327
+            ],
+            [
+              "VAEDecode",
+              3.12444
+            ],
+            [
+              "SaveImage",
+              0.06632
+            ]
+          ],
+          "allocated": 9257751552,
+          "reserved": 12270436352,
+          "rss": 15465050112
+        },
+        {
+          "wall": 9.014766099993722,
+          "stages": [
+            [
+              "KSampler",
+              5.88024
+            ],
+            [
+              "VAEDecode",
+              3.07439
+            ],
+            [
+              "SaveImage",
+              0.05759
+            ]
+          ],
+          "allocated": 9257751552,
+          "reserved": 12270436352,
+          "rss": 15465086976
+        },
+        {
+          "wall": 9.070301599997038,
+          "stages": [
+            [
+              "KSampler",
+              5.91407
+            ],
+            [
+              "VAEDecode",
+              3.09431
+            ],
+            [
+              "SaveImage",
+              0.05969
+            ]
+          ],
+          "allocated": 9257751552,
+          "reserved": 12270436352,
+          "rss": 15465144320
+        }
+      ]
+    },
+    "speedup": 1.2765273311897105,
+    "memory_ratio": 0.9963316214233309,
+    "pixel_mse": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "ssim_y": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "mode": "default",
+    "baseline": {
+      "workload": "z-image-turbo",
+      "startup_s": 11.1,
+      "wall_s": [
+        121.26,
+        13.95,
+        12.41,
+        12.77,
+        12.5,
+        12.57
+      ],
+      "warm_s": 12.57,
+      "mad_s": 0.16,
+      "peak_gib": [
+        11.94,
+        8.56,
+        5.03,
+        5.08,
+        5.51,
+        7.28
+      ],
+      "metrics": [
+        {
+          "wall": 120.96774420000293,
+          "stages": [
+            [
+              "VAELoader",
+              0.06958
+            ],
+            [
+              "EmptySD3LatentImage",
+              0.00068
+            ],
+            [
+              "CLIPLoader",
+              0.19344
+            ],
+            [
+              "CLIPTextEncode",
+              16.63951
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00047
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              85.60076
+            ],
+            [
+              "ModelSamplingAuraFlow",
+              0.00279
+            ],
+            [
+              "KSampler",
+              11.18101
+            ],
+            [
+              "VAEDecode",
+              7.21522
+            ],
+            [
+              "SaveImage",
+              0.05941
+            ]
+          ],
+          "allocated": 6276194816,
+          "reserved": 9290383360,
+          "rss": 13462499328
+        },
+        {
+          "wall": 13.716665200001444,
+          "stages": [
+            [
+              "KSampler",
+              8.36978
+            ],
+            [
+              "VAEDecode",
+              5.28368
+            ],
+            [
+              "SaveImage",
+              0.06064
+            ]
+          ],
+          "allocated": 9446197248,
+          "reserved": 13029605376,
+          "rss": 10342076416
+        },
+        {
+          "wall": 12.137203999998746,
+          "stages": [
+            [
+              "KSampler",
+              7.85676
+            ],
+            [
+              "VAEDecode",
+              4.21762
+            ],
+            [
+              "SaveImage",
+              0.06053
+            ]
+          ],
+          "allocated": 9446197248,
+          "reserved": 13029605376,
+          "rss": 10342842368
+        },
+        {
+          "wall": 12.517060199999833,
+          "stages": [
+            [
+              "KSampler",
+              8.18798
+            ],
+            [
+              "VAEDecode",
+              4.26284
+            ],
+            [
+              "SaveImage",
+              0.06366
+            ]
+          ],
+          "allocated": 9446197248,
+          "reserved": 13029605376,
+          "rss": 10342899712
+        },
+        {
+          "wall": 12.230089900003804,
+          "stages": [
+            [
+              "KSampler",
+              7.99003
+            ],
+            [
+              "VAEDecode",
+              4.17719
+            ],
+            [
+              "SaveImage",
+              0.06052
+            ]
+          ],
+          "allocated": 9446197248,
+          "reserved": 13029605376,
+          "rss": 10342998016
+        },
+        {
+          "wall": 12.278521399995952,
+          "stages": [
+            [
+              "KSampler",
+              7.97706
+            ],
+            [
+              "VAEDecode",
+              4.23709
+            ],
+            [
+              "SaveImage",
+              0.06222
+            ]
+          ],
+          "allocated": 9446197248,
+          "reserved": 13029605376,
+          "rss": 10342998016
+        }
+      ]
+    },
+    "candidate": {
+      "workload": "z-image-turbo",
+      "startup_s": 8.1,
+      "wall_s": [
+        96.75,
+        14.51,
+        12.82,
+        12.86,
+        12.87,
+        12.85
+      ],
+      "warm_s": 12.86,
+      "mad_s": 0.01,
+      "peak_gib": [
+        11.74,
+        11.37,
+        5.39,
+        7.16,
+        5.39,
+        4.84
+      ],
+      "metrics": [
+        {
+          "wall": 96.46803460000228,
+          "stages": [
+            [
+              "VAELoader",
+              0.06706
+            ],
+            [
+              "EmptySD3LatentImage",
+              0.00059
+            ],
+            [
+              "CLIPLoader",
+              0.17748
+            ],
+            [
+              "CLIPTextEncode",
+              6.79739
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00033
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              71.75117
+            ],
+            [
+              "ModelSamplingAuraFlow",
+              0.00203
+            ],
+            [
+              "KSampler",
+              11.50358
+            ],
+            [
+              "VAEDecode",
+              6.10075
+            ],
+            [
+              "SaveImage",
+              0.06321
+            ]
+          ],
+          "allocated": 6276194816,
+          "reserved": 9290383360,
+          "rss": 13462659072
+        },
+        {
+          "wall": 14.26971290000074,
+          "stages": [
+            [
+              "KSampler",
+              8.74122
+            ],
+            [
+              "VAEDecode",
+              5.465
+            ],
+            [
+              "SaveImage",
+              0.06044
+            ]
+          ],
+          "allocated": 9446197248,
+          "reserved": 13029605376,
+          "rss": 10341748736
+        },
+        {
+          "wall": 12.567935699997179,
+          "stages": [
+            [
+              "KSampler",
+              8.18644
+            ],
+            [
+              "VAEDecode",
+              4.31579
+            ],
+            [
+              "SaveImage",
+              0.06288
+            ]
+          ],
+          "allocated": 9446197248,
+          "reserved": 13029605376,
+          "rss": 10342113280
+        },
+        {
+          "wall": 12.597772699999041,
+          "stages": [
+            [
+              "KSampler",
+              8.16754
+            ],
+            [
+              "VAEDecode",
+              4.35903
+            ],
+            [
+              "SaveImage",
+              0.06812
+            ]
+          ],
+          "allocated": 9446197248,
+          "reserved": 13029605376,
+          "rss": 10342055936
+        },
+        {
+          "wall": 12.632342400000198,
+          "stages": [
+            [
+              "KSampler",
+              8.18198
+            ],
+            [
+              "VAEDecode",
+              4.37905
+            ],
+            [
+              "SaveImage",
+              0.06852
+            ]
+          ],
+          "allocated": 9446197248,
+          "reserved": 13029605376,
+          "rss": 10342182912
+        },
+        {
+          "wall": 12.605821100005414,
+          "stages": [
+            [
+              "KSampler",
+              8.16354
+            ],
+            [
+              "VAEDecode",
+              4.37217
+            ],
+            [
+              "SaveImage",
+              0.06751
+            ]
+          ],
+          "allocated": 9446197248,
+          "reserved": 13029605376,
+          "rss": 10342285312
+        }
+      ]
+    },
+    "speedup": 0.9774494556765164,
+    "memory_ratio": 0.9832495812395311,
+    "pixel_mse": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "ssim_y": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "mode": "default",
+    "baseline": {
+      "workload": "qwen-image-lightning",
+      "startup_s": 8.1,
+      "wall_s": [
+        308.49,
+        11.98,
+        12.0,
+        12.0,
+        11.97,
+        11.97
+      ],
+      "warm_s": 11.98,
+      "mad_s": 0.01,
+      "peak_gib": [
+        12.59,
+        7.92,
+        8.32,
+        7.92,
+        11.29,
+        7.92
+      ],
+      "metrics": [
+        {
+          "wall": 308.24555889999465,
+          "stages": [
+            [
+              "VAELoader",
+              0.11231
+            ],
+            [
+              "EmptySD3LatentImage",
+              0.00071
+            ],
+            [
+              "CLIPLoader",
+              0.21455
+            ],
+            [
+              "CLIPTextEncode",
+              51.62408
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00064
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              240.74536
+            ],
+            [
+              "ModelSamplingAuraFlow",
+              0.0009
+            ],
+            [
+              "KSampler",
+              12.37517
+            ],
+            [
+              "VAEDecode",
+              3.10588
+            ],
+            [
+              "SaveImage",
+              0.06158
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 25885970432
+        },
+        {
+          "wall": 11.733531600002607,
+          "stages": [
+            [
+              "KSampler",
+              10.98977
+            ],
+            [
+              "VAEDecode",
+              0.68046
+            ],
+            [
+              "SaveImage",
+              0.06076
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 25896558592
+        },
+        {
+          "wall": 11.739126600004965,
+          "stages": [
+            [
+              "KSampler",
+              10.97297
+            ],
+            [
+              "VAEDecode",
+              0.69404
+            ],
+            [
+              "SaveImage",
+              0.06939
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 25897676800
+        },
+        {
+          "wall": 11.726303299998108,
+          "stages": [
+            [
+              "KSampler",
+              10.97291
+            ],
+            [
+              "VAEDecode",
+              0.68337
+            ],
+            [
+              "SaveImage",
+              0.06742
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 25897730048
+        },
+        {
+          "wall": 11.725863299994671,
+          "stages": [
+            [
+              "KSampler",
+              10.96332
+            ],
+            [
+              "VAEDecode",
+              0.69588
+            ],
+            [
+              "SaveImage",
+              0.06431
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 25898033152
+        },
+        {
+          "wall": 11.727236400001857,
+          "stages": [
+            [
+              "KSampler",
+              10.96914
+            ],
+            [
+              "VAEDecode",
+              0.69412
+            ],
+            [
+              "SaveImage",
+              0.06158
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 25899118592
+        }
+      ]
+    },
+    "candidate": {
+      "workload": "qwen-image-lightning",
+      "startup_s": 9.2,
+      "wall_s": [
+        278.62,
+        12.09,
+        12.04,
+        12.06,
+        12.08,
+        12.07
+      ],
+      "warm_s": 12.07,
+      "mad_s": 0.01,
+      "peak_gib": [
+        12.59,
+        7.7,
+        7.37,
+        7.7,
+        11.15,
+        7.6
+      ],
+      "metrics": [
+        {
+          "wall": 278.3634727000026,
+          "stages": [
+            [
+              "VAELoader",
+              0.13761
+            ],
+            [
+              "EmptySD3LatentImage",
+              0.00056
+            ],
+            [
+              "CLIPLoader",
+              0.24635
+            ],
+            [
+              "CLIPTextEncode",
+              54.27789
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00033
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              207.56899
+            ],
+            [
+              "ModelSamplingAuraFlow",
+              0.00133
+            ],
+            [
+              "KSampler",
+              12.53785
+            ],
+            [
+              "VAEDecode",
+              3.52002
+            ],
+            [
+              "SaveImage",
+              0.06839
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 25883340800
+        },
+        {
+          "wall": 11.816965600002732,
+          "stages": [
+            [
+              "KSampler",
+              10.97565
+            ],
+            [
+              "VAEDecode",
+              0.77031
+            ],
+            [
+              "SaveImage",
+              0.06831
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 25894596608
+        },
+        {
+          "wall": 11.776816199999303,
+          "stages": [
+            [
+              "KSampler",
+              10.96228
+            ],
+            [
+              "VAEDecode",
+              0.74803
+            ],
+            [
+              "SaveImage",
+              0.06379
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 25895542784
+        },
+        {
+          "wall": 11.773837100001401,
+          "stages": [
+            [
+              "KSampler",
+              10.98004
+            ],
+            [
+              "VAEDecode",
+              0.72824
+            ],
+            [
+              "SaveImage",
+              0.06305
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 25896251392
+        },
+        {
+          "wall": 11.81064619999961,
+          "stages": [
+            [
+              "KSampler",
+              10.97733
+            ],
+            [
+              "VAEDecode",
+              0.76609
+            ],
+            [
+              "SaveImage",
+              0.06441
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 25896316928
+        },
+        {
+          "wall": 11.809104300002218,
+          "stages": [
+            [
+              "KSampler",
+              10.95933
+            ],
+            [
+              "VAEDecode",
+              0.77469
+            ],
+            [
+              "SaveImage",
+              0.07261
+            ]
+          ],
+          "allocated": 5101526528,
+          "reserved": 7480541184,
+          "rss": 25896337408
+        }
+      ]
+    },
+    "speedup": 0.9925434962717481,
+    "memory_ratio": 1.0,
+    "pixel_mse": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "ssim_y": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "mode": "default",
+    "baseline": {
+      "workload": "sdxl",
+      "startup_s": 8.1,
+      "wall_s": [
+        71.61,
+        13.5,
+        13.39,
+        13.44,
+        13.42,
+        13.39
+      ],
+      "warm_s": 13.42,
+      "mad_s": 0.03,
+      "peak_gib": [
+        9.5,
+        9.46,
+        6.65,
+        5.03,
+        4.92,
+        4.93
+      ],
+      "metrics": [
+        {
+          "wall": 71.33879310000339,
+          "stages": [
+            [
+              "VAELoader",
+              0.06748
+            ],
+            [
+              "EmptyLatentImage",
+              0.00063
+            ],
+            [
+              "DualCLIPLoader",
+              0.11599
+            ],
+            [
+              "CLIPTextEncodeSDXL",
+              4.04189
+            ],
+            [
+              "CLIPTextEncodeSDXL",
+              0.13533
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              49.70395
+            ],
+            [
+              "KSampler",
+              14.86435
+            ],
+            [
+              "VAEDecode",
+              2.34134
+            ],
+            [
+              "SaveImage",
+              0.06408
+            ]
+          ],
+          "allocated": 7960446464,
+          "reserved": 11796480000,
+          "rss": 4224286720
+        },
+        {
+          "wall": 13.25475610000285,
+          "stages": [
+            [
+              "KSampler",
+              10.97602
+            ],
+            [
+              "VAEDecode",
+              2.21297
+            ],
+            [
+              "SaveImage",
+              0.06366
+            ]
+          ],
+          "allocated": 7970932224,
+          "reserved": 11796480000,
+          "rss": 4214542336
+        },
+        {
+          "wall": 13.138777799998934,
+          "stages": [
+            [
+              "KSampler",
+              10.97929
+            ],
+            [
+              "VAEDecode",
+              2.09189
+            ],
+            [
+              "SaveImage",
+              0.06543
+            ]
+          ],
+          "allocated": 7970932224,
+          "reserved": 11796480000,
+          "rss": 4214734848
+        },
+        {
+          "wall": 13.185901799995918,
+          "stages": [
+            [
+              "KSampler",
+              10.96677
+            ],
+            [
+              "VAEDecode",
+              2.14566
+            ],
+            [
+              "SaveImage",
+              0.07133
+            ]
+          ],
+          "allocated": 7970932224,
+          "reserved": 11796480000,
+          "rss": 4214677504
+        },
+        {
+          "wall": 13.156908800003293,
+          "stages": [
+            [
+              "KSampler",
+              10.97242
+            ],
+            [
+              "VAEDecode",
+              2.11819
+            ],
+            [
+              "SaveImage",
+              0.0641
+            ]
+          ],
+          "allocated": 7970932224,
+          "reserved": 11796480000,
+          "rss": 4214849536
+        },
+        {
+          "wall": 13.137916500003485,
+          "stages": [
+            [
+              "KSampler",
+              10.98558
+            ],
+            [
+              "VAEDecode",
+              2.08678
+            ],
+            [
+              "SaveImage",
+              0.06329
+            ]
+          ],
+          "allocated": 7970932224,
+          "reserved": 11796480000,
+          "rss": 4215025664
+        }
+      ]
+    },
+    "candidate": {
+      "workload": "sdxl",
+      "startup_s": 10.7,
+      "wall_s": [
+        70.07,
+        13.98,
+        13.89,
+        14.04,
+        14.18,
+        14.18
+      ],
+      "warm_s": 14.04,
+      "mad_s": 0.14,
+      "peak_gib": [
+        9.5,
+        5.02,
+        6.65,
+        4.97,
+        4.93,
+        4.95
+      ],
+      "metrics": [
+        {
+          "wall": 69.80646760000673,
+          "stages": [
+            [
+              "VAELoader",
+              0.06333
+            ],
+            [
+              "EmptyLatentImage",
+              0.00038
+            ],
+            [
+              "DualCLIPLoader",
+              0.11483
+            ],
+            [
+              "CLIPTextEncodeSDXL",
+              4.1175
+            ],
+            [
+              "CLIPTextEncodeSDXL",
+              0.16911
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              47.2338
+            ],
+            [
+              "KSampler",
+              15.34803
+            ],
+            [
+              "VAEDecode",
+              2.68975
+            ],
+            [
+              "SaveImage",
+              0.0655
+            ]
+          ],
+          "allocated": 7960446464,
+          "reserved": 11796480000,
+          "rss": 4222926848
+        },
+        {
+          "wall": 13.742374900000868,
+          "stages": [
+            [
+              "KSampler",
+              11.20906
+            ],
+            [
+              "VAEDecode",
+              2.46664
+            ],
+            [
+              "SaveImage",
+              0.06408
+            ]
+          ],
+          "allocated": 7970932224,
+          "reserved": 11796480000,
+          "rss": 4213239808
+        },
+        {
+          "wall": 13.648221399998874,
+          "stages": [
+            [
+              "KSampler",
+              11.20998
+            ],
+            [
+              "VAEDecode",
+              2.36931
+            ],
+            [
+              "SaveImage",
+              0.06649
+            ]
+          ],
+          "allocated": 7970932224,
+          "reserved": 11796480000,
+          "rss": 4213682176
+        },
+        {
+          "wall": 13.794222000004083,
+          "stages": [
+            [
+              "KSampler",
+              11.22793
+            ],
+            [
+              "VAEDecode",
+              2.49315
+            ],
+            [
+              "SaveImage",
+              0.07041
+            ]
+          ],
+          "allocated": 7970932224,
+          "reserved": 11796480000,
+          "rss": 4214091776
+        },
+        {
+          "wall": 13.92160629999853,
+          "stages": [
+            [
+              "KSampler",
+              11.41304
+            ],
+            [
+              "VAEDecode",
+              2.44245
+            ],
+            [
+              "SaveImage",
+              0.06371
+            ]
+          ],
+          "allocated": 7970932224,
+          "reserved": 11796480000,
+          "rss": 4214276096
+        },
+        {
+          "wall": 13.910878800001228,
+          "stages": [
+            [
+              "KSampler",
+              11.3811
+            ],
+            [
+              "VAEDecode",
+              2.46537
+            ],
+            [
+              "SaveImage",
+              0.06204
+            ]
+          ],
+          "allocated": 7970932224,
+          "reserved": 11796480000,
+          "rss": 4215541760
+        }
+      ]
+    },
+    "speedup": 0.9558404558404558,
+    "memory_ratio": 1.0,
+    "pixel_mse": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "ssim_y": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "mode": "high",
+    "baseline": {
+      "workload": "flux.2-klein-4b",
+      "startup_s": 15.2,
+      "wall_s": [
+        139.13,
+        2.7,
+        2.92,
+        2.9,
+        2.89,
+        2.89
+      ],
+      "warm_s": 2.89,
+      "mad_s": 0.01,
+      "peak_gib": [
+        10.99,
+        10.98,
+        10.98,
+        10.59,
+        10.45,
+        10.45
+      ],
+      "metrics": []
+    },
+    "candidate": {
+      "workload": "flux.2-klein-4b",
+      "startup_s": 8.2,
+      "wall_s": [
+        52.56,
+        2.65,
+        2.89,
+        2.68,
+        2.91,
+        2.91
+      ],
+      "warm_s": 2.89,
+      "mad_s": 0.02,
+      "peak_gib": [
+        10.99,
+        10.45,
+        10.95,
+        10.63,
+        11.01,
+        10.57
+      ],
+      "metrics": [
+        {
+          "wall": 52.31790890000411,
+          "stages": [
+            [
+              "VAELoader",
+              0.75999
+            ],
+            [
+              "EmptyFlux2LatentImage",
+              0.00065
+            ],
+            [
+              "Flux2Scheduler",
+              0.00041
+            ],
+            [
+              "KSamplerSelect",
+              0.00062
+            ],
+            [
+              "CLIPLoader",
+              1.60407
+            ],
+            [
+              "CLIPTextEncode",
+              3.22081
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00071
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              41.83834
+            ],
+            [
+              "CFGGuider",
+              0.00053
+            ],
+            [
+              "RandomNoise",
+              0.00039
+            ],
+            [
+              "SamplerCustomAdvanced",
+              4.05345
+            ],
+            [
+              "VAEDecode",
+              0.76492
+            ],
+            [
+              "SaveImage",
+              0.06761
+            ]
+          ],
+          "allocated": 11964330496,
+          "reserved": 12431917056,
+          "rss": 1549488128
+        },
+        {
+          "wall": 2.6149497000005795,
+          "stages": [
+            [
+              "RandomNoise",
+              0.00022
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.17778
+            ],
+            [
+              "VAEDecode",
+              0.36537
+            ],
+            [
+              "SaveImage",
+              0.0684
+            ]
+          ],
+          "allocated": 11964330496,
+          "reserved": 12413042688,
+          "rss": 1549574144
+        },
+        {
+          "wall": 2.6508440999969025,
+          "stages": [
+            [
+              "RandomNoise",
+              0.00035
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.21647
+            ],
+            [
+              "VAEDecode",
+              0.36684
+            ],
+            [
+              "SaveImage",
+              0.06383
+            ]
+          ],
+          "allocated": 11964330496,
+          "reserved": 12413042688,
+          "rss": 1549574144
+        },
+        {
+          "wall": 2.6506259000016144,
+          "stages": [
+            [
+              "RandomNoise",
+              0.00033
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.21875
+            ],
+            [
+              "VAEDecode",
+              0.36419
+            ],
+            [
+              "SaveImage",
+              0.06446
+            ]
+          ],
+          "allocated": 11964330496,
+          "reserved": 12413042688,
+          "rss": 1549574144
+        },
+        {
+          "wall": 2.6554365000047255,
+          "stages": [
+            [
+              "RandomNoise",
+              0.0003
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.22275
+            ],
+            [
+              "VAEDecode",
+              0.36525
+            ],
+            [
+              "SaveImage",
+              0.06336
+            ]
+          ],
+          "allocated": 11964330496,
+          "reserved": 12413042688,
+          "rss": 1549574144
+        },
+        {
+          "wall": 2.664737499995681,
+          "stages": [
+            [
+              "RandomNoise",
+              0.00022
+            ],
+            [
+              "SamplerCustomAdvanced",
+              2.22525
+            ],
+            [
+              "VAEDecode",
+              0.36549
+            ],
+            [
+              "SaveImage",
+              0.07073
+            ]
+          ],
+          "allocated": 11964330496,
+          "reserved": 12413042688,
+          "rss": 1549668352
+        }
+      ]
+    },
+    "speedup": 1.0,
+    "memory_ratio": 1.0018198362147406,
+    "pixel_mse": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "ssim_y": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "mode": "high",
+    "baseline": {
+      "workload": "flux.1-schnell",
+      "startup_s": 8.2,
+      "wall_s": [
+        179.58,
+        6.14,
+        6.59,
+        6.11,
+        6.61,
+        6.11
+      ],
+      "warm_s": 6.14,
+      "mad_s": 0.03,
+      "peak_gib": [
+        13.09,
+        8.08,
+        7.52,
+        12.72,
+        9.91,
+        9.91
+      ],
+      "metrics": []
+    },
+    "candidate": {
+      "workload": "flux.1-schnell",
+      "startup_s": 8.1,
+      "wall_s": [
+        157.68,
+        9.9,
+        8.22,
+        7.95,
+        6.65,
+        7.37
+      ],
+      "warm_s": 7.95,
+      "mad_s": 0.58,
+      "peak_gib": [
+        13.09,
+        8.19,
+        7.96,
+        8.15,
+        9.91,
+        9.91
+      ],
+      "metrics": [
+        {
+          "wall": 157.1134841000021,
+          "stages": [
+            [
+              "VAELoader",
+              0.38046
+            ],
+            [
+              "EmptySD3LatentImage",
+              0.0007
+            ],
+            [
+              "DualCLIPLoader",
+              21.39381
+            ],
+            [
+              "CLIPTextEncode",
+              2.96439
+            ],
+            [
+              "ConditioningZeroOut",
+              0.0007
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              115.61845
+            ],
+            [
+              "KSampler",
+              8.31179
+            ],
+            [
+              "VAEDecode",
+              8.37074
+            ],
+            [
+              "SaveImage",
+              0.06834
+            ]
+          ],
+          "allocated": 13830047232,
+          "reserved": 16622026752,
+          "rss": 13933846528
+        },
+        {
+          "wall": 9.303477600005863,
+          "stages": [
+            [
+              "KSampler",
+              4.82329
+            ],
+            [
+              "VAEDecode",
+              4.38951
+            ],
+            [
+              "SaveImage",
+              0.08738
+            ]
+          ],
+          "allocated": 13293720576,
+          "reserved": 16320036864,
+          "rss": 11901448192
+        },
+        {
+          "wall": 8.034851200005505,
+          "stages": [
+            [
+              "KSampler",
+              5.06224
+            ],
+            [
+              "VAEDecode",
+              2.90056
+            ],
+            [
+              "SaveImage",
+              0.06925
+            ]
+          ],
+          "allocated": 13293720576,
+          "reserved": 16320036864,
+          "rss": 14183235584
+        },
+        {
+          "wall": 7.261483700000099,
+          "stages": [
+            [
+              "KSampler",
+              5.4952
+            ],
+            [
+              "VAEDecode",
+              1.68922
+            ],
+            [
+              "SaveImage",
+              0.07369
+            ]
+          ],
+          "allocated": 13293720576,
+          "reserved": 16320036864,
+          "rss": 14317531136
+        },
+        {
+          "wall": 6.475869599998987,
+          "stages": [
+            [
+              "KSampler",
+              4.83736
+            ],
+            [
+              "VAEDecode",
+              1.5699
+            ],
+            [
+              "SaveImage",
+              0.06586
+            ]
+          ],
+          "allocated": 13293720576,
+          "reserved": 16320036864,
+          "rss": 14182109184
+        },
+        {
+          "wall": 6.813881899994158,
+          "stages": [
+            [
+              "KSampler",
+              5.14751
+            ],
+            [
+              "VAEDecode",
+              1.59313
+            ],
+            [
+              "SaveImage",
+              0.07082
+            ]
+          ],
+          "allocated": 13293720576,
+          "reserved": 16320036864,
+          "rss": 14182133760
+        }
+      ]
+    },
+    "speedup": 0.7723270440251572,
+    "memory_ratio": 1.0,
+    "pixel_mse": [
+      0.0,
+      0.0,
+      0.0,
+      31.732086181640625,
+      0.0,
+      0.0
+    ],
+    "ssim_y": [
+      1.0,
+      1.0,
+      1.0,
+      0.9686065768726864,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "mode": "high",
+    "baseline": {
+      "workload": "z-image-turbo",
+      "startup_s": 8.1,
+      "wall_s": [
+        97.53,
+        8.46,
+        8.47,
+        8.45,
+        8.5,
+        8.52
+      ],
+      "warm_s": 8.47,
+      "mad_s": 0.02,
+      "peak_gib": [
+        11.74,
+        7.02,
+        4.18,
+        4.75,
+        4.18,
+        5.19
+      ],
+      "metrics": [
+        {
+          "wall": 97.22802819999924,
+          "stages": [
+            [
+              "VAELoader",
+              0.12601
+            ],
+            [
+              "EmptySD3LatentImage",
+              0.00079
+            ],
+            [
+              "CLIPLoader",
+              1.76283
+            ],
+            [
+              "CLIPTextEncode",
+              2.2067
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00031
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              80.2006
+            ],
+            [
+              "ModelSamplingAuraFlow",
+              0.00219
+            ],
+            [
+              "KSampler",
+              11.07596
+            ],
+            [
+              "VAEDecode",
+              1.77168
+            ],
+            [
+              "SaveImage",
+              0.07721
+            ]
+          ],
+          "allocated": 12325377536,
+          "reserved": 13126074368,
+          "rss": 9576914944
+        },
+        {
+          "wall": 8.266094400001748,
+          "stages": [
+            [
+              "KSampler",
+              7.67088
+            ],
+            [
+              "VAEDecode",
+              0.53386
+            ],
+            [
+              "SaveImage",
+              0.05893
+            ]
+          ],
+          "allocated": 10121025536,
+          "reserved": 13436452864,
+          "rss": 9545637888
+        },
+        {
+          "wall": 8.195993900000758,
+          "stages": [
+            [
+              "KSampler",
+              7.65528
+            ],
+            [
+              "VAEDecode",
+              0.47446
+            ],
+            [
+              "SaveImage",
+              0.06388
+            ]
+          ],
+          "allocated": 10121025536,
+          "reserved": 13436452864,
+          "rss": 9545654272
+        },
+        {
+          "wall": 8.295031800000288,
+          "stages": [
+            [
+              "KSampler",
+              7.68519
+            ],
+            [
+              "VAEDecode",
+              0.54229
+            ],
+            [
+              "SaveImage",
+              0.06507
+            ]
+          ],
+          "allocated": 10121025536,
+          "reserved": 13436452864,
+          "rss": 9545641984
+        },
+        {
+          "wall": 8.210751699996763,
+          "stages": [
+            [
+              "KSampler",
+              7.66741
+            ],
+            [
+              "VAEDecode",
+              0.47527
+            ],
+            [
+              "SaveImage",
+              0.06583
+            ]
+          ],
+          "allocated": 10121025536,
+          "reserved": 13436452864,
+          "rss": 9545650176
+        },
+        {
+          "wall": 8.286231099998986,
+          "stages": [
+            [
+              "KSampler",
+              7.68238
+            ],
+            [
+              "VAEDecode",
+              0.54367
+            ],
+            [
+              "SaveImage",
+              0.05772
+            ]
+          ],
+          "allocated": 10121025536,
+          "reserved": 13436452864,
+          "rss": 9545650176
+        }
+      ]
+    },
+    "candidate": {
+      "workload": "z-image-turbo",
+      "startup_s": 8.2,
+      "wall_s": [
+        91.39,
+        8.93,
+        8.97,
+        9.13,
+        9.36,
+        9.13
+      ],
+      "warm_s": 9.13,
+      "mad_s": 0.16,
+      "peak_gib": [
+        11.74,
+        9.83,
+        4.27,
+        7.08,
+        4.25,
+        9.89
+      ],
+      "metrics": [
+        {
+          "wall": 91.01955340000131,
+          "stages": [
+            [
+              "VAELoader",
+              0.12452
+            ],
+            [
+              "EmptySD3LatentImage",
+              0.00089
+            ],
+            [
+              "CLIPLoader",
+              4.03285
+            ],
+            [
+              "CLIPTextEncode",
+              2.27615
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00055
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              69.49679
+            ],
+            [
+              "ModelSamplingAuraFlow",
+              0.00242
+            ],
+            [
+              "KSampler",
+              11.91212
+            ],
+            [
+              "VAEDecode",
+              3.10463
+            ],
+            [
+              "SaveImage",
+              0.06411
+            ]
+          ],
+          "allocated": 12325377536,
+          "reserved": 13126074368,
+          "rss": 10472611840
+        },
+        {
+          "wall": 8.739143199993123,
+          "stages": [
+            [
+              "KSampler",
+              8.11142
+            ],
+            [
+              "VAEDecode",
+              0.56325
+            ],
+            [
+              "SaveImage",
+              0.06224
+            ]
+          ],
+          "allocated": 10121025536,
+          "reserved": 13436452864,
+          "rss": 9501237248
+        },
+        {
+          "wall": 8.68786209999962,
+          "stages": [
+            [
+              "KSampler",
+              8.10522
+            ],
+            [
+              "VAEDecode",
+              0.51552
+            ],
+            [
+              "SaveImage",
+              0.0645
+            ]
+          ],
+          "allocated": 10121025536,
+          "reserved": 13436452864,
+          "rss": 9501265920
+        },
+        {
+          "wall": 8.916247100001783,
+          "stages": [
+            [
+              "KSampler",
+              8.27318
+            ],
+            [
+              "VAEDecode",
+              0.57387
+            ],
+            [
+              "SaveImage",
+              0.06658
+            ]
+          ],
+          "allocated": 10121025536,
+          "reserved": 13436452864,
+          "rss": 9501253632
+        },
+        {
+          "wall": 8.98967989999801,
+          "stages": [
+            [
+              "KSampler",
+              8.35809
+            ],
+            [
+              "VAEDecode",
+              0.53885
+            ],
+            [
+              "SaveImage",
+              0.08962
+            ]
+          ],
+          "allocated": 10121025536,
+          "reserved": 13436452864,
+          "rss": 9501270016
+        },
+        {
+          "wall": 8.997592800005805,
+          "stages": [
+            [
+              "KSampler",
+              8.31898
+            ],
+            [
+              "VAEDecode",
+              0.60582
+            ],
+            [
+              "SaveImage",
+              0.06989
+            ]
+          ],
+          "allocated": 10121025536,
+          "reserved": 13436452864,
+          "rss": 9501270016
+        }
+      ]
+    },
+    "speedup": 0.927710843373494,
+    "memory_ratio": 1.0,
+    "pixel_mse": [
+      60.38492965698242,
+      2716.2109375,
+      0.0,
+      327.2716064453125,
+      61.22380065917969,
+      1466.1109619140625
+    ],
+    "ssim_y": [
+      0.9576019282646383,
+      0.826663368585846,
+      1.0,
+      0.9196619143658418,
+      0.9587693605044499,
+      0.8584627211363391
+    ]
+  },
+  {
+    "mode": "high",
+    "baseline": {
+      "workload": "qwen-image-lightning",
+      "startup_s": 8.1,
+      "wall_s": [
+        313.72,
+        11.74,
+        11.73,
+        11.77,
+        11.73,
+        11.75
+      ],
+      "warm_s": 11.74,
+      "mad_s": 0.01,
+      "peak_gib": [
+        13.04,
+        9.2,
+        9.57,
+        9.57,
+        9.57,
+        13.03
+      ],
+      "metrics": [
+        {
+          "wall": 313.2942593999978,
+          "stages": [
+            [
+              "VAELoader",
+              4.37875
+            ],
+            [
+              "EmptySD3LatentImage",
+              0.00058
+            ],
+            [
+              "CLIPLoader",
+              10.97314
+            ],
+            [
+              "CLIPTextEncode",
+              44.82192
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00034
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              239.63497
+            ],
+            [
+              "ModelSamplingAuraFlow",
+              0.00094
+            ],
+            [
+              "KSampler",
+              12.08831
+            ],
+            [
+              "VAEDecode",
+              1.32518
+            ],
+            [
+              "SaveImage",
+              0.06625
+            ]
+          ],
+          "allocated": 13639375360,
+          "reserved": 16527654912,
+          "rss": 19953659904
+        },
+        {
+          "wall": 11.349253400003363,
+          "stages": [
+            [
+              "KSampler",
+              10.75816
+            ],
+            [
+              "VAEDecode",
+              0.52208
+            ],
+            [
+              "SaveImage",
+              0.06664
+            ]
+          ],
+          "allocated": 13639375360,
+          "reserved": 16431185920,
+          "rss": 19926872064
+        },
+        {
+          "wall": 11.357665100003942,
+          "stages": [
+            [
+              "KSampler",
+              10.77017
+            ],
+            [
+              "VAEDecode",
+              0.51599
+            ],
+            [
+              "SaveImage",
+              0.0696
+            ]
+          ],
+          "allocated": 13639375360,
+          "reserved": 16431185920,
+          "rss": 19927678976
+        },
+        {
+          "wall": 11.37038219999522,
+          "stages": [
+            [
+              "KSampler",
+              10.77963
+            ],
+            [
+              "VAEDecode",
+              0.51787
+            ],
+            [
+              "SaveImage",
+              0.07098
+            ]
+          ],
+          "allocated": 13639375360,
+          "reserved": 16431185920,
+          "rss": 19927683072
+        },
+        {
+          "wall": 11.34282499999972,
+          "stages": [
+            [
+              "KSampler",
+              10.77762
+            ],
+            [
+              "VAEDecode",
+              0.5027
+            ],
+            [
+              "SaveImage",
+              0.06042
+            ]
+          ],
+          "allocated": 13639375360,
+          "reserved": 16431185920,
+          "rss": 19927674880
+        },
+        {
+          "wall": 11.34392459999799,
+          "stages": [
+            [
+              "KSampler",
+              10.78649
+            ],
+            [
+              "VAEDecode",
+              0.49009
+            ],
+            [
+              "SaveImage",
+              0.06511
+            ]
+          ],
+          "allocated": 13639375360,
+          "reserved": 16431185920,
+          "rss": 19927670784
+        }
+      ]
+    },
+    "candidate": {
+      "workload": "qwen-image-lightning",
+      "startup_s": 9.1,
+      "wall_s": [
+        281.48,
+        12.31,
+        12.35,
+        12.48,
+        12.58,
+        12.29
+      ],
+      "warm_s": 12.35,
+      "mad_s": 0.06,
+      "peak_gib": [
+        13.04,
+        9.58,
+        13.03,
+        12.95,
+        9.58,
+        9.58
+      ],
+      "metrics": [
+        {
+          "wall": 280.98193839999294,
+          "stages": [
+            [
+              "VAELoader",
+              4.41011
+            ],
+            [
+              "EmptySD3LatentImage",
+              0.00097
+            ],
+            [
+              "CLIPLoader",
+              10.18541
+            ],
+            [
+              "CLIPTextEncode",
+              44.66078
+            ],
+            [
+              "ConditioningZeroOut",
+              0.00032
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              207.50205
+            ],
+            [
+              "ModelSamplingAuraFlow",
+              0.00092
+            ],
+            [
+              "KSampler",
+              12.50929
+            ],
+            [
+              "VAEDecode",
+              1.64115
+            ],
+            [
+              "SaveImage",
+              0.06657
+            ]
+          ],
+          "allocated": 13640616448,
+          "reserved": 16248733696,
+          "rss": 20313157632
+        },
+        {
+          "wall": 11.880783400003565,
+          "stages": [
+            [
+              "KSampler",
+              11.11463
+            ],
+            [
+              "VAEDecode",
+              0.7011
+            ],
+            [
+              "SaveImage",
+              0.0622
+            ]
+          ],
+          "allocated": 13640616448,
+          "reserved": 16435380224,
+          "rss": 20553302016
+        },
+        {
+          "wall": 11.863557999997283,
+          "stages": [
+            [
+              "KSampler",
+              11.11686
+            ],
+            [
+              "VAEDecode",
+              0.66887
+            ],
+            [
+              "SaveImage",
+              0.07489
+            ]
+          ],
+          "allocated": 13640616448,
+          "reserved": 16435380224,
+          "rss": 20554313728
+        },
+        {
+          "wall": 12.002435200003674,
+          "stages": [
+            [
+              "KSampler",
+              11.19241
+            ],
+            [
+              "VAEDecode",
+              0.72851
+            ],
+            [
+              "SaveImage",
+              0.07873
+            ]
+          ],
+          "allocated": 13640616448,
+          "reserved": 16435380224,
+          "rss": 20554371072
+        },
+        {
+          "wall": 12.035596800000349,
+          "stages": [
+            [
+              "KSampler",
+              11.28412
+            ],
+            [
+              "VAEDecode",
+              0.67437
+            ],
+            [
+              "SaveImage",
+              0.07397
+            ]
+          ],
+          "allocated": 13640616448,
+          "reserved": 16435380224,
+          "rss": 20554375168
+        },
+        {
+          "wall": 11.824816599997575,
+          "stages": [
+            [
+              "KSampler",
+              11.12092
+            ],
+            [
+              "VAEDecode",
+              0.63206
+            ],
+            [
+              "SaveImage",
+              0.0687
+            ]
+          ],
+          "allocated": 13640616448,
+          "reserved": 16435380224,
+          "rss": 20554375168
+        }
+      ]
+    },
+    "speedup": 0.9506072874493927,
+    "memory_ratio": 1.0,
+    "pixel_mse": [
+      0.0,
+      0.0,
+      0.0,
+      13.09401798248291,
+      0.0,
+      0.0
+    ],
+    "ssim_y": [
+      1.0,
+      1.0,
+      1.0,
+      0.9858171263494864,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "mode": "high",
+    "baseline": {
+      "workload": "sdxl",
+      "startup_s": 8.1,
+      "wall_s": [
+        120.37,
+        11.07,
+        11.24,
+        11.63,
+        11.84,
+        11.54
+      ],
+      "warm_s": 11.54,
+      "mad_s": 0.3,
+      "peak_gib": [
+        6.5,
+        4.32,
+        6.58,
+        9.15,
+        3.83,
+        4.71
+      ],
+      "metrics": [
+        {
+          "wall": 120.05048879999958,
+          "stages": [
+            [
+              "VAELoader",
+              0.48402
+            ],
+            [
+              "EmptyLatentImage",
+              0.00043
+            ],
+            [
+              "DualCLIPLoader",
+              3.59963
+            ],
+            [
+              "CLIPTextEncodeSDXL",
+              0.61329
+            ],
+            [
+              "CLIPTextEncodeSDXL",
+              0.09502
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              49.63516
+            ],
+            [
+              "KSampler",
+              64.42845
+            ],
+            [
+              "VAEDecode",
+              1.11988
+            ],
+            [
+              "SaveImage",
+              0.0704
+            ]
+          ],
+          "allocated": 9797491200,
+          "reserved": 14174650368,
+          "rss": 2444128256
+        },
+        {
+          "wall": 10.75830539999879,
+          "stages": [
+            [
+              "KSampler",
+              10.05934
+            ],
+            [
+              "VAEDecode",
+              0.62969
+            ],
+            [
+              "SaveImage",
+              0.06695
+            ]
+          ],
+          "allocated": 9495882240,
+          "reserved": 13681819648,
+          "rss": 2694250496
+        },
+        {
+          "wall": 10.703046200003882,
+          "stages": [
+            [
+              "KSampler",
+              10.05898
+            ],
+            [
+              "VAEDecode",
+              0.57895
+            ],
+            [
+              "SaveImage",
+              0.06279
+            ]
+          ],
+          "allocated": 9495882240,
+          "reserved": 13344178176,
+          "rss": 2694270976
+        },
+        {
+          "wall": 11.269202000003133,
+          "stages": [
+            [
+              "KSampler",
+              10.57412
+            ],
+            [
+              "VAEDecode",
+              0.61306
+            ],
+            [
+              "SaveImage",
+              0.07926
+            ]
+          ],
+          "allocated": 9495882240,
+          "reserved": 13344178176,
+          "rss": 2694279168
+        },
+        {
+          "wall": 11.51229069999681,
+          "stages": [
+            [
+              "KSampler",
+              10.86303
+            ],
+            [
+              "VAEDecode",
+              0.57913
+            ],
+            [
+              "SaveImage",
+              0.06789
+            ]
+          ],
+          "allocated": 9495882240,
+          "reserved": 13344178176,
+          "rss": 2694279168
+        },
+        {
+          "wall": 11.249058699999296,
+          "stages": [
+            [
+              "KSampler",
+              10.63414
+            ],
+            [
+              "VAEDecode",
+              0.55007
+            ],
+            [
+              "SaveImage",
+              0.06229
+            ]
+          ],
+          "allocated": 9495882240,
+          "reserved": 13344178176,
+          "rss": 2694279168
+        }
+      ]
+    },
+    "candidate": {
+      "workload": "sdxl",
+      "startup_s": 9.1,
+      "wall_s": [
+        68.99,
+        11.5,
+        11.58,
+        11.89,
+        11.55,
+        11.78
+      ],
+      "warm_s": 11.58,
+      "mad_s": 0.08,
+      "peak_gib": [
+        9.31,
+        4.32,
+        4.81,
+        9.15,
+        4.08,
+        9.28
+      ],
+      "metrics": [
+        {
+          "wall": 68.64494539999578,
+          "stages": [
+            [
+              "VAELoader",
+              0.47915
+            ],
+            [
+              "EmptyLatentImage",
+              0.00056
+            ],
+            [
+              "DualCLIPLoader",
+              3.8541
+            ],
+            [
+              "CLIPTextEncodeSDXL",
+              0.66551
+            ],
+            [
+              "CLIPTextEncodeSDXL",
+              0.08851
+            ],
+            [
+              "NunchakuRocmDiTLoader",
+              46.36926
+            ],
+            [
+              "KSampler",
+              15.7072
+            ],
+            [
+              "VAEDecode",
+              1.40783
+            ],
+            [
+              "SaveImage",
+              0.06711
+            ]
+          ],
+          "allocated": 9797491200,
+          "reserved": 14174650368,
+          "rss": 2860269568
+        },
+        {
+          "wall": 11.168877200005227,
+          "stages": [
+            [
+              "KSampler",
+              10.25285
+            ],
+            [
+              "VAEDecode",
+              0.84781
+            ],
+            [
+              "SaveImage",
+              0.06575
+            ]
+          ],
+          "allocated": 9495882240,
+          "reserved": 13681819648,
+          "rss": 3245383680
+        },
+        {
+          "wall": 11.240078599999833,
+          "stages": [
+            [
+              "KSampler",
+              10.49658
+            ],
+            [
+              "VAEDecode",
+              0.66752
+            ],
+            [
+              "SaveImage",
+              0.07324
+            ]
+          ],
+          "allocated": 9495882240,
+          "reserved": 13344178176,
+          "rss": 2976972800
+        },
+        {
+          "wall": 11.556114799997886,
+          "stages": [
+            [
+              "KSampler",
+              10.83025
+            ],
+            [
+              "VAEDecode",
+              0.65228
+            ],
+            [
+              "SaveImage",
+              0.07048
+            ]
+          ],
+          "allocated": 9495882240,
+          "reserved": 13344178176,
+          "rss": 2842755072
+        },
+        {
+          "wall": 11.245553900000232,
+          "stages": [
+            [
+              "KSampler",
+              10.55242
+            ],
+            [
+              "VAEDecode",
+              0.62194
+            ],
+            [
+              "SaveImage",
+              0.06885
+            ]
+          ],
+          "allocated": 9495882240,
+          "reserved": 13344178176,
+          "rss": 2842755072
+        },
+        {
+          "wall": 11.450888100000157,
+          "stages": [
+            [
+              "KSampler",
+              10.76842
+            ],
+            [
+              "VAEDecode",
+              0.61354
+            ],
+            [
+              "SaveImage",
+              0.06641
+            ]
+          ],
+          "allocated": 9495882240,
+          "reserved": 13344178176,
+          "rss": 2976976896
+        }
+      ]
+    },
+    "speedup": 0.9965457685664939,
+    "memory_ratio": 1.0174863387978141,
+    "pixel_mse": [
+      0.0,
+      0.0,
+      0.0,
+      137.2218780517578,
+      248.04913330078125,
+      104.92437744140625
+    ],
+    "ssim_y": [
+      1.0,
+      1.0,
+      1.0,
+      0.9314501325102377,
+      0.8690414555820587,
+      0.9133819952528937
+    ]
+  }
+]

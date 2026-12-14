@@ -1,6 +1,6 @@
 # Quant ROCm – AMD Quantization & Acceleration
 
-**nunchaku-rocm 2.0.0 · local release candidate**  
+**nunchaku-rocm 2.0.0 · local release candidate**
 Run low-bit image generation and editing on AMD Radeon and Instinct. Create calibrated INT4 checkpoints offline on Linux ROCm. The Python distribution remains `nunchaku-rocm` and the Python import remains `nunchaku`.
 
 **ComfyUI users** can start with the [Quant ROCm node pack](https://github.com/TwelveNights/ComfyUI-nunchaku-rocm), formerly Nunchaku (ROCm). Update the original installation in place. For a local build follow [installation and testing](comfyui/README.md). Install one copy.
