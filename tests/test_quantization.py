@@ -1,0 +1,60 @@
+from argparse import Namespace
+
+import pytest
+import torch
+from safetensors import safe_open
+from safetensors.torch import save_file
+
+from nunchaku.quantization.__main__ import export
+from nunchaku.quantization.int4 import PackedLinear, pack, quantize, unpack
+
+
+def test_signed():
+    values = torch.arange(-8, 8, dtype=torch.int8)
+    assert pack(values).view(torch.uint8).tolist() == [0x98, 0xBA, 0xDC, 0xFE, 0x10, 0x32, 0x54, 0x76]
+    torch.testing.assert_close(unpack(pack(values)), values)
+    with pytest.raises(ValueError):
+        pack(torch.tensor([8, 0], dtype=torch.int8))
+
+
+@pytest.mark.parametrize("rank", [0, 16])
+def test_calibrated(rank):
+    g = torch.Generator().manual_seed(4)
+    x = torch.randn(2, 13, 128, generator=g)
+    w = torch.randn(256, 128, generator=g).bfloat16()
+    before = torch.random.get_rng_state()
+    data, err = quantize(w, x.square().mean((0, 1)).sqrt(), rank=rank, rows=17)
+    assert torch.equal(before, torch.random.get_rng_state())
+    ref = x @ w.float().T
+    real = PackedLinear(data, 64, "w4a16")(x)
+    assert (real - ref).norm() / ref.norm() < 0.13
+    assert 0 < err < 0.12
+    if rank:
+        mod = PackedLinear(data, 64, "w4a4")
+        torch.testing.assert_close(mod.kernel.qweight, data["qweight"])
+
+
+def test_resume(tmp_path):
+    args = Namespace(
+        source=tmp_path / "in.safetensors",
+        stats=tmp_path / "rms.safetensors",
+        output=tmp_path / "out.safetensors",
+        rank=0,
+        group=64,
+        seed=0,
+        device="cpu",
+        exclude=["skip"],
+        rows=16,
+    )
+    save_file({"x.weight": torch.ones(32, 64).half(), "skip.weight": torch.ones(1)}, args.source)
+    save_file({"x": torch.ones(64), "skip": torch.ones(1)}, args.stats)
+    export(args)
+    with safe_open(args.output, framework="pt") as f:
+        assert "skip.weight" in f.keys() and "x.qweight" in f.keys()
+        qweight = f.get_tensor("x.qweight").clone()
+    args.output.unlink()
+    export(args)
+    with safe_open(args.output, framework="pt") as f:
+        torch.testing.assert_close(f.get_tensor("x.qweight"), qweight)
+    with pytest.raises(FileExistsError):
+        export(args)

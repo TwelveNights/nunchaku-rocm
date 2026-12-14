@@ -37,6 +37,7 @@ ap.add_argument("--comfy", required=True)
 ap.add_argument("--extra-model-paths")
 ap.add_argument("--image")
 ap.add_argument("--runs", type=int, default=3)
+ap.add_argument("--seed", type=int, default=0, help="First sampling seed")
 ap.add_argument("--timeout", type=float, default=1800)
 ap.add_argument("--out", help="save each image as <out>/<workflow>-run<i>.png")
 ap.add_argument("--reference", help="directory of reference images (same names as --out) to compare against")
@@ -144,7 +145,7 @@ try:
                 inputs = node["inputs"]
                 for key in ("seed", "noise_seed"):
                     if key in inputs:
-                        inputs[key] = run
+                        inputs[key] = args.seed + run
                 if node["class_type"] == "LoadImage" and image_name:
                     inputs["image"] = image_name
             t = time.time()
