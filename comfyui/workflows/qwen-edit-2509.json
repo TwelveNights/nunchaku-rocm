@@ -163,7 +163,7 @@
         "4",
         0
       ],
-      "reference_latents_method": "index_timestep_zero"
+      "reference_latents_method": "index"
     }
   },
   "15": {
@@ -173,7 +173,7 @@
         "5",
         0
       ],
-      "reference_latents_method": "index_timestep_zero"
+      "reference_latents_method": "index"
     }
   }
 }

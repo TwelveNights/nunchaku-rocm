@@ -33,6 +33,42 @@ def test_prompt_set():
         assert stems(PROMPTS) == stems(TEMPLATES)
 
 
+@pytest.mark.parametrize(
+    "variant,method,images,steps",
+    [
+        ("lightning", None, ["image"], 4),
+        ("2509", "index", ["image1"], 20),
+        ("2511-single", "index_timestep_zero", ["image1"], 4),
+        ("2511-lightning", "index_timestep_zero", ["image1", "image2"], 4),
+        ("2511-two-references", "index_timestep_zero", ["image1", "image2"], 30),
+    ],
+)
+def test_qwen_edit_conditioning(variant, method, images, steps):
+    graph = json.loads((PROMPTS / f"qwen-edit-{variant}.json").read_text(encoding="utf8"))
+    sampler = next(n["inputs"] for n in graph.values() if n["class_type"] == "KSampler")
+    assert sampler["steps"] == steps
+    for branch in ("positive", "negative"):
+        node = graph[sampler[branch][0]]
+        if method:
+            assert node["class_type"] == "FluxKontextMultiReferenceLatentMethod"
+            assert node["inputs"]["reference_latents_method"] == method
+            node = graph[node["inputs"]["conditioning"][0]]
+        assert node["class_type"] == ("TextEncodeQwenImageEditPlus" if method else "TextEncodeQwenImageEdit")
+        inputs = node["inputs"]
+        assert sorted(k for k in inputs if k.startswith("image")) == images
+        assert len({inputs[k][0] for k in images}) == len(images)
+        assert all(graph[inputs[k][0]]["class_type"] == "LoadImage" for k in images)
+        assert graph[inputs["vae"][0]]["inputs"]["vae_name"] == "qwen_image_vae.safetensors"
+
+
+def test_schnell_fp8_only_changes_t5():
+    original = json.loads((PROMPTS / "flux.1-schnell.json").read_text(encoding="utf8"))
+    alternate = json.loads((PROMPTS / "flux.1-schnell-fp8-t5.json").read_text(encoding="utf8"))
+    clip = next(n["inputs"] for n in original.values() if n["class_type"] == "DualCLIPLoader")
+    clip["clip_name2"] = "t5xxl_fp8_e4m3fn_scaled.safetensors"
+    assert alternate == original
+
+
 @pytest.mark.parametrize("name", sorted(stems(PROMPTS)))
 def test_prompt_links_and_models(name):
     graph = json.loads((PROMPTS / (name + ".json")).read_text(encoding="utf8"))
