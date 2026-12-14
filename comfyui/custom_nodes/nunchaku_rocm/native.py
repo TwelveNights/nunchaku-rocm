@@ -242,10 +242,12 @@ def _assign_weights(dit, layers, dense):
 
 
 def load_native(path, mode="auto", dtype=torch.bfloat16, *, ltx_checkpoint=None):
-    from .nodes import NunchakuModelPatcher
+    from .nodes import NunchakuModelPatcher, prepare_windows_driver
 
     with safe_open(path, framework="pt") as f:
         metadata = f.metadata() or {}
+        if mode == "w4a4" or (mode == "auto" and "quant_rocm" not in metadata):
+            prepare_windows_driver()
         layers, dense = _load_weights(
             f, metadata, mode, dtype, ltx=ltx_checkpoint is not None
         )

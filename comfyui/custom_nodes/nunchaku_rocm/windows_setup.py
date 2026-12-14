@@ -14,6 +14,7 @@ import os
 import re
 import sys
 import sysconfig
+import threading
 
 logger = logging.getLogger(__name__)
 
@@ -98,9 +99,46 @@ def check() -> str | None:
     global MESSAGE
     missing = _missing()
     if not missing:
+        MESSAGE = None
         return None
     MESSAGE = ("nunchaku-rocm needs a one-time setup on Windows: close ComfyUI and run this node pack's install.py with "
                f'ComfyUI\'s Python ("{sys.executable}" install.py in {os.path.dirname(os.path.abspath(__file__))}), '
                "or see " + DOCS + ". Missing:\n  - " + "\n  - ".join(missing))
     logger.warning("[nunchaku-rocm] %s", MESSAGE)
     return MESSAGE
+
+
+_DRIVER_LOCK = threading.Lock()
+
+
+def _initialize_with_headers(driver, include, activate):
+    # The triton-windows HIP driver reads this list when it compiles hip_utils.
+    # Release our own entry even if driver initialization fails.
+    with _DRIVER_LOCK:
+        paths = getattr(driver, "include_dirs", None)
+        if not isinstance(paths, list) or include in paths:
+            return
+        paths.append(include)
+        try:
+            activate()
+        finally:
+            if include in paths:
+                paths.remove(include)
+
+
+def prepare_driver():
+    """Resolve SDK headers on first GPU use in portable Python, without modifying the environment."""
+    if MESSAGE:
+        raise RuntimeError(MESSAGE)
+    if any(os.environ.get(k) for k in ("ROCM_HOME", "HIP_PATH", "ROCM_PATH")):
+        return
+    try:
+        from rocm_sdk import _devel
+        import triton
+        from triton.backends.amd import driver
+
+        include = os.path.join(_devel.get_devel_root(), "include")
+    except (ImportError, OSError, RuntimeError, AttributeError):
+        return
+    if os.path.isdir(include):
+        _initialize_with_headers(driver, include, lambda: triton.runtime.driver.active.get_current_target())

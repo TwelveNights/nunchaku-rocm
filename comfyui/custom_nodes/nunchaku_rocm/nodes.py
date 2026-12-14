@@ -185,6 +185,13 @@ def validate_precision(spec: dict) -> str:
     return "int4"
 
 
+def prepare_windows_driver():
+    if os.name == "nt" and torch.version.hip and comfy.model_management.get_torch_device().type == "cuda":
+        from . import windows_setup
+
+        windows_setup.prepare_driver()
+
+
 def load_model(
     path: str, dtype: torch.dtype = torch.bfloat16, cpu_offload: str = "auto", num_blocks_on_gpu: int = 1
 ) -> comfy.model_patcher.ModelPatcher:
@@ -206,6 +213,7 @@ def load_model(
     config = json.loads(metadata["config"])
     unet_config, model_config_cls = comfy_unet_config(config)
 
+    prepare_windows_driver()
     transformer = load_nunchaku_transformer(path, config, dtype)
     transformer.requires_grad_(False).eval()
 
@@ -287,11 +295,6 @@ class NunchakuDiTLoader:
     )
 
     def load(self, model_name: str, cpu_offload: str = "auto", num_blocks_on_gpu: int = 1):
-        if os.name == "nt":
-            from . import windows_setup
-
-            if windows_setup.MESSAGE:
-                raise RuntimeError(windows_setup.MESSAGE)
         path = folder_paths.get_full_path_or_raise("diffusion_models", model_name)
         return (load_model(path, cpu_offload=cpu_offload, num_blocks_on_gpu=num_blocks_on_gpu),)
 

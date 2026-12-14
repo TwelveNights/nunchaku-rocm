@@ -185,3 +185,27 @@ def test_explicit_nvfp4_emulation(pack, caplog):
     ]:
         with pytest.raises(ValueError):
             validate_precision(config)
+
+
+def test_scoped_windows_headers(pack):
+    from types import SimpleNamespace
+
+    from manager_pack.windows_setup import _initialize_with_headers
+
+    driver = SimpleNamespace(include_dirs=["existing"])
+    paths = driver.include_dirs
+
+    def activate():
+        assert driver.include_dirs == ["existing", "sdk"]
+
+    def fail():
+        activate()
+        raise RuntimeError("Compilation failed")
+
+    _initialize_with_headers(driver, "sdk", activate)
+    assert paths == ["existing"] and paths is driver.include_dirs
+    with pytest.raises(RuntimeError, match="Compilation failed"):
+        _initialize_with_headers(driver, "sdk", fail)
+    assert paths == ["existing"]
+    _initialize_with_headers(driver, "existing", fail)
+    assert paths == ["existing"]
