@@ -31,8 +31,31 @@ def test_calibrated(rank):
     assert (real - ref).norm() / ref.norm() < 0.13
     assert 0 < err < 0.12
     if rank:
+        assert all(t.is_contiguous() for t in data.values())
+        data["proj_up"] = data["proj_up"].T.contiguous().T
+        assert not data["proj_up"].is_contiguous()
         mod = PackedLinear(data, 64, "w4a4")
         torch.testing.assert_close(mod.kernel.qweight, data["qweight"])
+        assert mod.kernel.proj_up.is_contiguous()
+        torch.testing.assert_close(mod.kernel.proj_up, data["proj_up"])
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="W4A4 requires a GPU")
+def test_in_memory_w4a4():
+    from nunchaku.ops.triton.native import w4a4
+
+    g = torch.Generator().manual_seed(42)
+    weight = (torch.randn(512, 512, generator=g) * 0.04).to("cuda", torch.bfloat16)
+    batches = torch.randn(5, 128, 512, generator=g).to("cuda", torch.bfloat16)
+    data, _ = quantize(weight, batches[:4].float().square().mean((0, 1)).sqrt(), rank=32)
+    test = batches[-1:]
+    ref = (test @ weight.T).float()
+    data["proj_up"] = data["proj_up"].T.contiguous().T
+    layer = PackedLinear(data, 64, "w4a4")
+    for policy in ("off", "auto"):
+        with w4a4.override(policy):
+            out = layer(test).float()
+        assert (ref - out).norm() / ref.norm() < 0.16
 
 
 def test_resume(tmp_path):

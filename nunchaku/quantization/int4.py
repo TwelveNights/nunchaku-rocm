@@ -77,7 +77,8 @@ def quantize(weight, rms, group=64, rank=0, seed=0, rows=256):
         wscales=torch.cat(scales).T.contiguous(),
         smooth_factor=smooth,
         proj_down=down,
-        proj_up=up,
+        # QR returns a column-major basis. W4A4 reads adjacent rank entries per output row.
+        proj_up=up.contiguous(),
     ), relative.item()
 
 
@@ -110,6 +111,10 @@ class PackedLinear(nn.Module):
                 raise ValueError("W4A4 needs group 64, aligned 128x128 layers, and positive rank divisible by 16")
             from nunchaku.models.linear import SVDQW4A4Linear
 
+            # Callers can also supply sliced views instead of a contiguous safetensors mapping.
+            tensors = {key: value.contiguous() for key, value in tensors.items()}
+            if bias is not None:
+                bias = bias.contiguous()
             self.kernel = SVDQW4A4Linear(k, n, rank=rank, bias=bias is not None, torch_dtype=dtype, device="meta")
             self.kernel.load_state_dict(
                 {
