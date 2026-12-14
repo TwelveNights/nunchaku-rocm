@@ -163,3 +163,21 @@ def test_offline_catalog(tmp_path):
     for data, expected in [(b"test", True), (b"tes", False), (b"tesT", False)]:
         file.write_bytes(data)
         assert preflight.verify_file(file, info) is expected
+
+
+def test_explicit_nvfp4_emulation(pack, caplog):
+    from manager_pack.nodes import validate_precision
+
+    fp4 = {"dtype": "fp4_e2m1_all", "group_size": 16}
+    int4 = {"dtype": "int4", "group_size": 64}
+    assert validate_precision({"weight": int4}) == "int4"
+    assert validate_precision({"weight": fp4, "activation": fp4}) == "nvfp4"
+    assert "emulation" in caplog.text
+    for config in [
+        {"weight": fp4, "activation": int4},
+        {"weight": int4, "linear_backend": "w8a16"},
+        {"weight": {**int4, "group_size": 16}},
+        {"weight": {**fp4, "group_size": 64}},
+    ]:
+        with pytest.raises(ValueError):
+            validate_precision(config)

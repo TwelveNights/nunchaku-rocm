@@ -168,6 +168,23 @@ def resolve_offload(cpu_offload: str, device: torch.device) -> bool:
     return cpu_offload == "enable"
 
 
+def validate_precision(spec: dict) -> str:
+    """Keep the original backend's distinct NVFP4 emulation path for legacy workflows."""
+    if spec.get("weight_layout") == "plain" or spec.get("linear_backend") == "w8a16":
+        raise ValueError("Mixed plain W8A16 and packed W4A4 layout. Use a standard Nunchaku INT4 checkpoint.")
+    weight = spec.get("weight") or {}
+    dtype, group = weight.get("dtype"), weight.get("group_size")
+    if (dtype, group) not in (("int4", 64), ("fp4_e2m1_all", 16)):
+        raise ValueError("Expected signed group-64 Nunchaku INT4 or group-16 NVFP4.")
+    activation = spec.get("activation") or {}
+    if activation.get("dtype", dtype) != dtype or activation.get("group_size", group) != group:
+        raise ValueError("Incompatible Nunchaku activation and weight precision")
+    if dtype == "fp4_e2m1_all":
+        logger.warning("Nunchaku NVFP4 uses floating-point emulation on ROCm. Choose INT4 for gfx11 WMMA.")
+        return "nvfp4"
+    return "int4"
+
+
 def load_model(
     path: str, dtype: torch.dtype = torch.bfloat16, cpu_offload: str = "auto", num_blocks_on_gpu: int = 1
 ) -> comfy.model_patcher.ModelPatcher:
@@ -185,10 +202,7 @@ def load_model(
     if "config" not in metadata or "quantization_config" not in metadata:
         raise ValueError(f"{os.path.basename(path)} is not a Nunchaku SVDQuant checkpoint (no config metadata)")
     spec = json.loads(metadata["quantization_config"])
-    if spec.get("weight_layout") == "plain" or spec.get("linear_backend") == "w8a16":
-        raise ValueError("Mixed plain W8A16 and packed W4A4 layout. Use a standard Nunchaku INT4 checkpoint.")
-    if spec.get("weight", {}).get("dtype") != "int4" or spec["weight"].get("group_size") != 64:
-        raise ValueError("Expected signed group-64 Nunchaku INT4. FP4 and INT8 require their own loaders.")
+    validate_precision(spec)
     config = json.loads(metadata["config"])
     unet_config, model_config_cls = comfy_unet_config(config)
 
