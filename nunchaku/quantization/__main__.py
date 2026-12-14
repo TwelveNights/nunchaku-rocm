@@ -36,6 +36,7 @@ def export(args):
         group=args.group,
         rank=args.rank,
         seed=args.seed,
+        rows=args.rows,
         exclude=args.exclude,
         device=args.device,
         torch=str(torch.__version__),
@@ -46,6 +47,8 @@ def export(args):
     errors = {}
     with safe_open(str(args.source), framework="pt") as source, safe_open(str(args.stats), framework="pt") as stats:
         calibration = json.loads((stats.metadata() or {}).get("calibration", "{}"))
+        if calibration.get("source_sha256") and calibration["source_sha256"] != settings["source_sha256"]:
+            raise ValueError("Calibration source SHA-256 differs from this checkpoint")
         if "model" in calibration and Path(calibration["model"]).name != args.source.name:
             raise ValueError("Calibration model and input filename differ")
         selected = sorted(name for name in stats.keys() if not any(re.search(p, name) for p in args.exclude))
@@ -56,7 +59,9 @@ def export(args):
         shards = []
         for i, name in enumerate(selected):
             path = work / f"{i}.stage"
-            if not path.exists():
+            checksum = path.with_suffix(".sha256")
+            # Rebuild incomplete or corrupted stages. A valid header alone cannot detect bit flips.
+            if not path.is_file() or not checksum.is_file() or checksum.read_text() != sha256(path):
                 data, err = quantize(
                     source.get_tensor(name + ".weight").to(args.device),
                     stats.get_tensor(name),
@@ -71,7 +76,10 @@ def export(args):
                     str(tmp),
                     metadata={"name": name, "relative_rms": str(err)},
                 )
+                digest = sha256(tmp)
                 tmp.replace(path)
+                tmp.write_text(digest)
+                tmp.replace(checksum)
                 del data
             with safe_open(str(path), framework="pt") as f:
                 if f.metadata()["name"] != name:
@@ -103,7 +111,10 @@ def export(args):
         seconds=time.monotonic() - start,
         estimated_relative_rms=errors,
     )
-    dest.with_suffix(dest.suffix + ".json").write_text(json.dumps(report, indent=2), encoding="utf8")
+    report_path = dest.with_suffix(dest.suffix + ".json")
+    tmp = report_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(report, indent=2), encoding="utf8")
+    tmp.replace(report_path)
     print(digest, dest)
 
 

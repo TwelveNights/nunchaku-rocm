@@ -1,10 +1,12 @@
 """Optional ComfyUI calibration node for a private, offline profiling process only."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 
+import folder_paths
 import torch
 from safetensors.torch import save_file
 
@@ -24,6 +26,10 @@ class Capture:
             raise ValueError("Capture activations on the original model before adding wrappers")
         config = json.loads(os.environ["QUANT_ROCM_CAPTURE"])
         output = Path(config["stats"])
+        source = folder_paths.get_full_path_or_raise("diffusion_models", config["model"])
+        with open(source, "rb") as checkpoint:
+            config["source_sha256"] = hashlib.file_digest(checkpoint, "sha256").hexdigest()
+        config.pop("stats")  # Local absolute paths do not belong in portable metadata.
         pattern = re.compile(config["include"])
         sums, counts = {}, {}
         calls = 0
@@ -59,7 +65,7 @@ class Capture:
                 if not sums:
                     raise ValueError("No matching linear layers executed")
                 rms = {k: (v / counts[k]).sqrt().cpu() for k, v in sums.items()}
-                temporary = output.with_suffix(".tmp")
+                temporary = output.with_suffix(output.suffix + ".tmp")
                 save_file(rms, str(temporary), metadata={"calibration": json.dumps(config)})
                 temporary.replace(output)
                 sums.clear()

@@ -1,4 +1,5 @@
 from argparse import Namespace
+import json
 
 import pytest
 import torch
@@ -52,9 +53,27 @@ def test_resume(tmp_path):
     with safe_open(args.output, framework="pt") as f:
         assert "skip.weight" in f.keys() and "x.qweight" in f.keys()
         qweight = f.get_tensor("x.qweight").clone()
+    stage = next(tmp_path.rglob("*.stage"))
+    corrupt = bytearray(stage.read_bytes())
+    corrupt[-1] ^= 1
+    stage.write_bytes(corrupt)
     args.output.unlink()
     export(args)
     with safe_open(args.output, framework="pt") as f:
         torch.testing.assert_close(f.get_tensor("x.qweight"), qweight)
+    assert stage.read_bytes() != corrupt
     with pytest.raises(FileExistsError):
         export(args)
+
+    args.output.unlink()
+    save_file({"x": torch.ones(64)}, args.stats, metadata={"calibration": json.dumps({"source_sha256": "wrong"})})
+    with pytest.raises(ValueError, match="SHA-256"):
+        export(args)
+    assert not args.output.exists()
+
+
+def test_invalid_group():
+    data, _ = quantize(torch.ones(32, 64).half(), torch.ones(64))
+    for group in (0, -2, 1, 6):
+        with pytest.raises(ValueError, match="group"):
+            PackedLinear(data, group, "w4a16")

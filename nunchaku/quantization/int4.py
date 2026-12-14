@@ -88,10 +88,12 @@ class PackedLinear(nn.Module):
         super().__init__()
         n, half = tensors["qweight"].shape
         k, rank = half * 2, tensors["proj_down"].shape[1]
+        if not isinstance(group, int) or group < 2 or group % 2 or not k or not n or k % group:
+            raise ValueError("Expected positive INT4 dimensions and an even group dividing K")
         expected = dict(
             qweight=(n, half), wscales=(k // group, n), smooth_factor=(k,), proj_down=(k, rank), proj_up=(n, rank)
         )
-        if mode not in ("w4a4", "w4a16") or group <= 0 or k % group or set(tensors) != set(expected):
+        if mode not in ("w4a4", "w4a16") or set(tensors) != set(expected):
             raise ValueError("Invalid INT4 mode, group or layer keys")
         for key, shape in expected.items():
             t = tensors[key]
