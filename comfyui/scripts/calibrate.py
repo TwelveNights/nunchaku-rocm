@@ -33,6 +33,10 @@ def main():
             inputs["model"] = ["quant_capture", 0]
         if args.prompt and node["class_type"] == "CLIPTextEncode" and inputs["text"]:
             inputs["text"] = args.prompt
+        if args.prompt and node["class_type"] == "CLIPTextEncodeSDXL":
+            for key in ("text_g", "text_l"):
+                if inputs.get(key):
+                    inputs[key] = args.prompt
     graph["quant_capture"] = dict(class_type="QuantRocmCapture", inputs=dict(model=[args.node, 0]))
     config = dict(
         stats=str(args.stats.resolve()),

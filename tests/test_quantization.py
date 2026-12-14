@@ -44,6 +44,7 @@ def test_resume(tmp_path):
         group=64,
         seed=0,
         device="cpu",
+        sdxl=False,
         exclude=["skip"],
         rows=16,
     )
@@ -77,6 +78,43 @@ def test_invalid_group():
     for group in (0, -2, 1, 6):
         with pytest.raises(ValueError, match="group"):
             PackedLinear(data, group, "w4a16")
+
+
+def test_sdxl_unet_only(tmp_path):
+    from nunchaku.quantization.__main__ import SDXL_PREFIX
+
+    name = "input_blocks.4.1.transformer_blocks.0.attn2.to_k"
+    args = Namespace(
+        source=tmp_path / "full.safetensors",
+        stats=tmp_path / "stats",
+        output=tmp_path / "dit.safetensors",
+        sdxl=True,
+        rank=0,
+        group=64,
+        seed=0,
+        device="cpu",
+        exclude=[],
+        rows=128,
+    )
+    weights = {
+        SDXL_PREFIX + "input_blocks.0.0.weight": torch.ones(320, 4, 3, 3).half(),
+        SDXL_PREFIX + "label_emb.0.0.weight": torch.ones(1280, 2816).half(),
+        SDXL_PREFIX + name + ".weight": torch.ones(640, 2048).half(),
+        "conditioner.clip": torch.ones(8),
+        "first_stage_model.vae": torch.ones(8),
+    }
+    save_file({name: torch.ones(2048)}, args.stats)
+    save_file({**weights, "v_pred": torch.ones(1)}, args.source)
+    with pytest.raises(ValueError, match="epsilon"):
+        export(args)
+    save_file(weights, args.source, metadata={"modelspec.hash_sha256": "old"})
+    export(args)
+    with safe_open(args.output, framework="pt") as f:
+        assert set(f.metadata()) == {"quant_rocm"}
+        assert json.loads(f.metadata()["quant_rocm"])["source_prefix"] == SDXL_PREFIX
+        assert all(key.startswith(("label_emb.", "input_blocks.")) for key in f.keys())
+        assert name + ".qweight" in f.keys() and name + ".weight" not in f.keys()
+        assert torch.equal(f.get_tensor("label_emb.0.0.weight"), weights[SDXL_PREFIX + "label_emb.0.0.weight"])
 
 
 def test_kitchen_tiles_and_metadata(tmp_path):
