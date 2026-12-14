@@ -73,8 +73,6 @@ class NunchakuFluxAdapter(LoraMixin, Flux):
         transformer_options={},
         attn_mask: torch.Tensor = None,
     ) -> torch.Tensor:
-        if control is not None:
-            raise NotImplementedError("Nunchaku models do not support ControlNet in ComfyUI yet")
         if timestep_zero_index is not None:
             raise NotImplementedError(
                 "reference_latents_method 'index_timestep_zero' (per-token timesteps) is not supported by Nunchaku models"
@@ -98,8 +96,13 @@ class NunchakuFluxAdapter(LoraMixin, Flux):
             guidance=guidance if self.params.guidance_embed else None,
             return_dict=False,
         )
+        if control:
+            if any(value is not None for value in control.get("middle", ())):
+                raise ValueError("FLUX ControlNet expects double and single block residuals")
+            kwargs["controlnet_block_samples"] = control.get("input")
+            kwargs["controlnet_single_block_samples"] = control.get("output")
         if not self.is_flux2:
             if y is None:
                 y = torch.zeros(img.shape[0], self.params.vec_in_dim, device=img.device, dtype=img.dtype)
             kwargs["pooled_projections"] = y[:, : self.params.vec_in_dim]
-        return self.transformer(**kwargs)[0]
+        return self._run_transformer(**kwargs)[0]

@@ -15,6 +15,7 @@ from safetensors import safe_open
 
 from .adapter import NunchakuFluxAdapter
 from .lora import LoraMixin
+from .offload import should_stream, stage
 from .diagnostics import Diagnostics
 
 logger = logging.getLogger(__name__)
@@ -171,7 +172,7 @@ def load_model(
 ) -> comfy.model_patcher.ModelPatcher:
     """
     Load a Nunchaku safetensors checkpoint as a ComfyUI ``MODEL``. ``cpu_offload`` / ``num_blocks_on_gpu`` apply to
-    Qwen-Image (per-block CPU offload, see qwen_image.py); the other models load whole.
+    Qwen-Image, FLUX and Z-Image. SDXL loads whole.
     """
     with safe_open(path, framework="pt") as f:
         metadata = f.metadata() or {}
@@ -216,6 +217,10 @@ def load_model(
         model.diffusion_model = NunchakuSDXLAdapter(transformer, dtype)
     else:
         model.diffusion_model = NunchakuFluxAdapter(transformer, model_config.unet_config, dtype)
+    if name in ("FluxTransformer2DModel", "Flux2Transformer2DModel", "ZImageTransformer2DModel"):
+        if should_stream(transformer, load_device, cpu_offload):
+            keys = ["layers"] if name == "ZImageTransformer2DModel" else ["transformer_blocks", "single_transformer_blocks"]
+            stage(model.diffusion_model, keys, max(1, num_blocks_on_gpu))
     return NunchakuModelPatcher(
         model, load_device=load_device, offload_device=comfy.model_management.unet_offload_device()
     )
@@ -241,8 +246,8 @@ class NunchakuDiTLoader:
                     ["auto", "enable", "disable"],
                     {
                         "default": "auto",
-                        "tooltip": "Qwen-Image only: keep the transformer blocks in CPU memory and stream them to the "
-                        f"GPU one at a time. 'auto' enables it on GPUs with less than {QWEN_IMAGE_AUTO_OFFLOAD_GIB} GiB.",
+                        "tooltip": "FLUX, Z-Image and Qwen-Image: stream blocks from CPU memory to the "
+                        f"GPU. Auto checks memory headroom, and enables Qwen below {QWEN_IMAGE_AUTO_OFFLOAD_GIB} GiB.",
                     },
                 ),
                 "num_blocks_on_gpu": (
@@ -251,7 +256,7 @@ class NunchakuDiTLoader:
                         "default": 1,
                         "min": 1,
                         "max": 60,
-                        "tooltip": "Qwen-Image with CPU offload: how many transformer blocks stay on the GPU.",
+                        "tooltip": "Leading blocks kept on the GPU per streamed block list, plus two transfer buffers.",
                     },
                 ),
             },

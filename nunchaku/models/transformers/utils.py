@@ -179,3 +179,19 @@ def convert_fp16(transformer_from_config: nn.Module, state_dict_from_checkpoint:
             state_dict_from_checkpoint[k] = torch.nan_to_num(
                 state_dict_from_checkpoint[k].to(torch.float16), nan=0.0, posinf=65504, neginf=-65504
             )
+
+
+def add_control(tokens, samples, index, offset=0, repeat=False):
+    """Add a ComfyUI block residual only to image tokens, excluding text and reference suffixes."""
+    if not samples:
+        return tokens
+    if repeat:
+        index %= len(samples)
+    if index >= len(samples) or samples[index] is None:
+        return tokens
+    delta = samples[index]
+    if delta.ndim != 3 or delta.shape[1] + offset > tokens.shape[1] or delta.shape[-1] != tokens.shape[-1]:
+        raise ValueError(f"Incompatible FLUX control residual {delta.shape} at block {index}")
+    result = tokens.clone()
+    result[:, offset:offset + delta.shape[1]] += delta
+    return result

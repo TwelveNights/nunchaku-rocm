@@ -85,7 +85,7 @@ class NunchakuZImageAdapter(LoraMixin, NextDiT):
         h, w = x.shape[-2:]
         x = comfy.ldm.common_dit.pad_to_patch_size(x, (self.patch_size, self.patch_size))
         # ComfyUI's NextDiT runs the full (possibly padded) context and ignores num_tokens / attention_mask; so do we
-        out = self.transformer(
+        out = self._run_transformer(
             [xi.unsqueeze(1) for xi in x.to(self.dtype)],
             1.0 - timesteps.float(),
             list(context.to(self.dtype).unbind(0)),

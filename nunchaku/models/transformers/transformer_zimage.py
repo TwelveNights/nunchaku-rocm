@@ -374,8 +374,8 @@ class NunchakuZImageTransformer2DModel(ZImageTransformer2DModel, NunchakuModelLo
 
     def register_rope_hook(self, rope_hook: NunchakuZImageRopeHook):
         self.rope_hook_handles = []
-        for _, ly in enumerate(self.layers):
-            self.rope_hook_handles.append(ly.attention.register_forward_pre_hook(rope_hook, with_kwargs=True))
+        for attention in dict.fromkeys(ly.attention for ly in self.layers):
+            self.rope_hook_handles.append(attention.register_forward_pre_hook(rope_hook, with_kwargs=True))
         if not self.skip_refiners:
             for _, nr in enumerate(self.noise_refiner):
                 self.rope_hook_handles.append(nr.attention.register_forward_pre_hook(rope_hook, with_kwargs=True))

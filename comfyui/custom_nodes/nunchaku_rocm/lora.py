@@ -4,8 +4,12 @@ LoRAs for the Nunchaku adapters. :class:`NunchakuLoraLoader` (nodes.py) only rec
 applies the requested set lazily, when it changes, with ``nunchaku.lora.runtime``.
 """
 
+from pathlib import Path
+
 import comfy.utils
 from torch import nn
+
+from .offload import complete_blocks
 
 
 class LoraMixin:
@@ -13,15 +17,29 @@ class LoraMixin:
 
     def _init_loras(self) -> None:
         self._applied_loras: tuple = ()
-        self._lora_cache: dict[str, dict] = {}
+        self._lora_cache: dict[tuple, dict] = {}
 
     def _lora_model(self) -> nn.Module:
         return self.transformer
 
     def _sync_loras(self, transformer_options: dict) -> None:
-        requested = tuple(transformer_options.get("nunchaku_loras", ()))
+        def version(path):
+            stat = Path(path).stat()
+            return stat.st_mtime_ns, stat.st_size, stat.st_ino
+
+        requested = tuple((path, strength, version(path))
+                          for path, strength in transformer_options.get("nunchaku_loras", ()) if strength != 0)
+
         if requested != self._applied_loras:
-            self._apply_loras(requested)
+            with complete_blocks(self):
+                self._apply_loras(requested)
+
+    def _run_transformer(self, *args, **kwargs):
+        try:
+            return self.transformer(*args, **kwargs)
+        finally:
+            for pool in getattr(self, "staging_pools", {}).values():
+                pool.finish()
 
     def _apply_loras(self, requested: tuple) -> None:
         from nunchaku.lora.runtime import load_lora, lora_model_info, set_loras
@@ -34,12 +52,19 @@ class LoraMixin:
                 f"{e}: LoRAs for this model need a newer nunchaku-rocm (update it with git pull and reinstall)"
             ) from e
         loras = []
-        for path, strength in requested:
-            if path not in self._lora_cache:
-                self._lora_cache[path] = load_lora(comfy.utils.load_torch_file(path, safe_load=True), info)
-            loras.append((self._lora_cache[path], strength))
-        set_loras(model, loras)
+        cache = {}
+        for path, strength, stamp in requested:
+            key = (path, stamp)
+            if key not in cache:
+                cache[key] = self._lora_cache.get(key) or load_lora(comfy.utils.load_torch_file(path, safe_load=True), info)
+            loras.append((cache[key], strength))
+        try:
+            set_loras(model, loras)
+        except Exception:
+            # A target or shape error may occur after the previous branch was detached.
+            set_loras(model, [])
+            self._applied_loras = ()
+            self._lora_cache.clear()
+            raise
         self._applied_loras = requested
-        # drop cached LoRAs no longer requested
-        keep = {p for p, _ in requested}
-        self._lora_cache = {p: w for p, w in self._lora_cache.items() if p in keep}
+        self._lora_cache = cache

@@ -26,6 +26,23 @@ def _aug_embed_from_y(self, emb, encoder_hidden_states, added_cond_kwargs):
     return self.add_embedding(added_cond_kwargs["comfy_y"].to(emb.dtype))
 
 
+def control_kwargs(unet, control):
+    if not control:
+        return {}
+    if any(x is not None for x in control.get("input", ())):
+        raise ValueError("SDXL T2I-Adapter input residuals need a native ComfyUI UNet")
+    skips = control.get("output") or []
+    middle = control.get("middle") or []
+    if not skips and not middle:
+        return {}
+    count = 1 + sum(len(block.resnets) + int(bool(block.downsamplers)) for block in unet.down_blocks)
+    if len(skips) != count or len(middle) > 1:
+        raise ValueError(f"SDXL ControlNet expects {count} skip residuals and at most one middle residual")
+    # ComfyUI pops from the end during upsampling. Diffusers adds them to the skip list before popping.
+    return dict(down_block_additional_residuals=tuple(0 if t is None else t for t in skips),
+                mid_block_additional_residual=middle[0] if middle and middle[0] is not None else 0)
+
+
 class NunchakuSDXLAdapter(LoraMixin, UNetModel):
     """
     ComfyUI ``diffusion_model`` wrapping a Nunchaku SDXL UNet.
@@ -56,8 +73,6 @@ class NunchakuSDXLAdapter(LoraMixin, UNetModel):
             logger.warning(msg)
 
     def _forward(self, x, timesteps=None, context=None, y=None, control=None, transformer_options={}, **kwargs):
-        if control is not None:
-            raise NotImplementedError("Nunchaku SDXL models do not support ControlNet in ComfyUI yet")
         if y is None:
             raise ValueError("Nunchaku SDXL: missing the SDXL added conditioning (y)")
         if transformer_options.get("patches") or transformer_options.get("patches_replace"):
@@ -71,4 +86,5 @@ class NunchakuSDXLAdapter(LoraMixin, UNetModel):
             encoder_hidden_states=context.to(self.dtype),
             added_cond_kwargs={"comfy_y": y},
             return_dict=False,
+            **control_kwargs(self.unet, control),
         )[0]

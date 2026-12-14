@@ -32,6 +32,7 @@ from ...utils import get_precision_from_quantization_config, pad_tensor
 from ..embeddings import pack_rotemb
 from ..linear import SVDQW4A4Linear
 from ..utils import fuse_linears
+from .utils import add_control
 from .utils import NunchakuModelLoaderMixin, patch_scale_key
 
 
@@ -411,6 +412,8 @@ class NunchakuFlux2Transformer2DModel(Flux2Transformer2DModel, NunchakuModelLoad
         kv_cache_mode: Optional[str] = None,
         num_ref_tokens: int = 0,
         ref_fixed_timestep: float = 0.0,
+        controlnet_block_samples=None,
+        controlnet_single_block_samples=None,
     ) -> Union[torch.Tensor, Transformer2DModelOutput]:
         """
         Forward pass, mirroring ``Flux2Transformer2DModel.forward`` with rotary embeddings converted once for the
@@ -476,7 +479,7 @@ class NunchakuFlux2Transformer2DModel(Flux2Transformer2DModel, NunchakuModelLoad
             )
         )
 
-        for block in self.transformer_blocks:
+        for i, block in enumerate(self.transformer_blocks):
             encoder_hidden_states, hidden_states = block(
                 hidden_states=hidden_states,
                 encoder_hidden_states=encoder_hidden_states,
@@ -485,14 +488,16 @@ class NunchakuFlux2Transformer2DModel(Flux2Transformer2DModel, NunchakuModelLoad
                 image_rotary_emb=(rotary_emb_img, rotary_emb_txt),
             )
 
+            hidden_states = add_control(hidden_states, controlnet_block_samples, i)
         hidden_states = torch.cat([encoder_hidden_states, hidden_states], dim=1)
-        for block in self.single_transformer_blocks:
+        for i, block in enumerate(self.single_transformer_blocks):
             hidden_states = block(
                 hidden_states=hidden_states,
                 encoder_hidden_states=None,
                 temb_mod=single_stream_mod,
                 image_rotary_emb=rotary_emb_single,
             )
+            hidden_states = add_control(hidden_states, controlnet_single_block_samples, i, num_txt_tokens)
         hidden_states = hidden_states[:, num_txt_tokens:, ...]
 
         hidden_states = self.norm_out(hidden_states, temb)

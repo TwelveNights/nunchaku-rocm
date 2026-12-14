@@ -24,6 +24,7 @@ from comfy.ldm.qwen_image.model import QwenImageTransformer2DModel
 from torch import nn
 
 from .lora import LoraMixin
+from .offload import pin
 
 logger = logging.getLogger(__name__)
 
@@ -102,10 +103,7 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
         self.offload_buffers = nn.ModuleList([copy.deepcopy(blocks[0]) for _ in range(2)])
         offloaded = blocks[num_blocks_on_gpu:]
         if use_pin_memory:
-            with torch.no_grad():
-                for block in offloaded:
-                    for t in list(block.parameters()) + list(block.buffers()):
-                        t.data = t.data.pin_memory()
+            pin(offloaded)
         self.__dict__["_offloaded_blocks"] = offloaded
         self.__dict__["_memory_stream"] = None
 
@@ -124,11 +122,7 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
         finally:
             self.transformer.transformer_blocks = resident
         if self.offload and self.use_pin_memory:
-            with torch.no_grad():
-                for block in self.__dict__["_offloaded_blocks"]:
-                    for p in block.parameters():
-                        if p.device.type == "cpu" and not p.data.is_pinned():
-                            p.data = p.data.pin_memory()
+            pin(self.__dict__["_offloaded_blocks"])
 
     def _blocks(self):
         resident = list(self.transformer.transformer_blocks)
@@ -285,8 +279,13 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
                 mask = torch.zeros_like(mask, dtype=x.dtype).masked_fill_(mask == 0, torch.finfo(x.dtype).min)
             mask = torch.nn.functional.pad(mask.to(x.dtype), (0, hidden_states.shape[1]))[:, None, None, :]
 
-        hidden_states = self._run_blocks(hidden_states, encoder_hidden_states, temb, image_rotary_emb,
-                                         split, mask, control, options, x)
+        try:
+            hidden_states = self._run_blocks(hidden_states, encoder_hidden_states, temb, image_rotary_emb,
+                                             split, mask, control, options, x)
+        except BaseException:
+            if self.offload and self._memory_stream is not None:
+                self._memory_stream.synchronize()
+            raise
         if split is not None:
             temb = temb.chunk(2)[0]
         hidden_states = t.proj_out(t.norm_out(hidden_states, temb))

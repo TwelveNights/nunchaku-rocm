@@ -76,6 +76,10 @@ def _split_pairs(sd: dict[str, torch.Tensor]) -> tuple[str, dict[str, LoraWeight
     """Group raw keys into (module -> LoraWeight) and detect the naming scheme."""
     groups: dict[str, dict[str, torch.Tensor]] = {}
     for key, value in sd.items():
+        if any(token in key for token in (".dora_scale", ".lora_magnitude_vector", ".hada_", ".lokr_")):
+            raise ValueError(f"DoRA and LyCORIS decomposition are not supported on packed layers: {key}")
+        key = re.sub(r"^base_model\.model\.", "", key)
+        key = re.sub(r"(\.lora_[AB])\.default\.weight$", r"\1.weight", key)
         for suffix, slot in (
             (".lora_A.weight", "down"),
             (".lora_B.weight", "up"),
@@ -91,8 +95,12 @@ def _split_pairs(sd: dict[str, torch.Tensor]) -> tuple[str, dict[str, LoraWeight
     out = {}
     for module, g in groups.items():
         if "down" not in g or "up" not in g:
+            if "down" in g or "up" in g:
+                raise ValueError(f"Missing LoRA pair for {module}")
             continue
         down, up = g["down"].float().flatten(1), g["up"].float().flatten(1)
+        if down.shape[0] == 0 or up.shape[1] != down.shape[0]:
+            raise ValueError(f"Unsupported LoRA up kernel or rank mismatch for {module}")
         scale = float(g["alpha"]) / down.shape[0] if "alpha" in g else 1.0
         out[module] = LoraWeight(down, up, scale, tuple(g["down"].shape[2:]))
     names = list(out)

@@ -27,6 +27,7 @@ from ..embeddings import NunchakuFluxPosEmbed, pack_rotemb
 from ..linear import SVDQW4A4Linear
 from ..normalization import NunchakuAdaLayerNormZero, NunchakuAdaLayerNormZeroSingle
 from ..utils import fuse_linears
+from .utils import add_control
 from .utils import NunchakuModelLoaderMixin, patch_scale_key
 
 
@@ -470,24 +471,20 @@ class NunchakuFluxTransformer2DModelV2(FluxTransformer2DModel, NunchakuModelLoad
             Guidance tensor for classifier-free guidance.
         joint_attention_kwargs : dict, optional
             Additional attention arguments.
-        controlnet_block_samples : any, optional
-            Not supported.
-        controlnet_single_block_samples : any, optional
-            Not supported.
+        controlnet_block_samples : list, optional
+            Image residuals by double block.
+        controlnet_single_block_samples : list, optional
+            Image residuals by single block.
         return_dict : bool, optional
             Whether to return a Transformer2DModelOutput (default: True).
         controlnet_blocks_repeat : bool, optional
-            Not supported.
+            Repeat residuals cyclically.
 
         Returns
         -------
         Transformer2DModelOutput or tuple
             Output sample tensor or output tuple.
 
-        Raises
-        ------
-        NotImplementedError
-            If controlnet is requested.
         """
         hidden_states = self.x_embedder(hidden_states)
 
@@ -549,9 +546,7 @@ class NunchakuFluxTransformer2DModelV2(FluxTransformer2DModel, NunchakuModelLoad
                 joint_attention_kwargs=joint_attention_kwargs,
             )
 
-            # Controlnet residual (not supported for now)
-            if controlnet_block_samples is not None:
-                raise NotImplementedError("Controlnet is not supported for FluxTransformer2DModelV2 for now")
+            hidden_states = add_control(hidden_states, controlnet_block_samples, index_block, 0, controlnet_blocks_repeat)
 
         hidden_states = torch.cat([encoder_hidden_states, hidden_states], dim=1)
         for index_block, block in enumerate(self.single_transformer_blocks):
@@ -562,9 +557,7 @@ class NunchakuFluxTransformer2DModelV2(FluxTransformer2DModel, NunchakuModelLoad
                 joint_attention_kwargs=joint_attention_kwargs,
             )
 
-            # Controlnet residual (not supported for now)
-            if controlnet_single_block_samples is not None:
-                raise NotImplementedError("Controlnet is not supported for FluxTransformer2DModelV2 for now")
+            hidden_states = add_control(hidden_states, controlnet_single_block_samples, index_block, txt_tokens, controlnet_blocks_repeat)
 
         hidden_states = hidden_states[:, txt_tokens:]
         hidden_states = self.norm_out(hidden_states, temb)
