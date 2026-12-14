@@ -18,6 +18,7 @@ import copy
 import logging
 
 import torch
+from comfy.model_management import throw_exception_if_processing_interrupted
 from comfy.ldm.flux.layers import EmbedND
 from comfy.ldm.qwen_image.model import QwenImageTransformer2DModel
 from torch import nn
@@ -81,7 +82,7 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
         self.in_channels = config.get("in_channels", 64)
         self.out_channels = config.get("out_channels") or 16
         self.inner_dim = config["num_attention_heads"] * config["attention_head_dim"]
-        self.default_ref_method = "index"
+        self.default_ref_method = "index_timestep_zero" if config.get("zero_cond_t") else "index"
         self.pe_embedder = EmbedND(
             dim=config["attention_head_dim"], theta=10000, axes_dim=list(config.get("axes_dims_rope", (16, 56, 56)))
         )
@@ -133,11 +134,22 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
         resident = list(self.transformer.transformer_blocks)
         return resident + (self.__dict__["_offloaded_blocks"] if self.offload else [])
 
-    def _run_blocks(self, hidden_states, encoder_hidden_states, temb, image_rotary_emb):
+    def _run_blocks(self, hidden_states, encoder_hidden_states, temb, image_rotary_emb,
+                    split, mask, control, options, x):
+        residuals = (control or {}).get("input") or ()
+        patches = options.get("patches", {})
+        replacements = options.get("patches_replace", {}).get("dit", {})
+        block_kwargs = {}
+        if split is not None:
+            block_kwargs["timestep_zero_index"] = split
+        if mask is not None:
+            block_kwargs["joint_attention_kwargs"] = {"attention_mask": mask}
+
         blocks = self._blocks()
         num_resident = len(self.transformer.transformer_blocks)
-        compute = torch.cuda.current_stream(hidden_states.device)
+        options.update(total_blocks=len(blocks), block_type="double")
         if self.offload:
+            compute = torch.cuda.current_stream(hidden_states.device)
             memory = self.__dict__["_memory_stream"]
             if memory is None or memory.device != hidden_states.device:
                 memory = torch.cuda.Stream(device=hidden_states.device)
@@ -160,18 +172,32 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
                 prefetch(num_resident)
 
         for i, block in enumerate(blocks):
+            throw_exception_if_processing_interrupted()
+            options["block_index"] = i
             if i >= num_resident:
                 if i + 1 < len(blocks):
                     prefetch(i + 1)
                 compute.wait_event(ready[i % 2])
                 block = self.offload_buffers[i % 2]
-            encoder_hidden_states, hidden_states = block(
-                hidden_states=hidden_states,
-                encoder_hidden_states=encoder_hidden_states,
-                encoder_hidden_states_mask=None,
-                temb=temb,
-                image_rotary_emb=image_rotary_emb,
-            )
+
+            def run(args, block=block):
+                txt, img = block(
+                    hidden_states=args["img"], encoder_hidden_states=args["txt"],
+                    encoder_hidden_states_mask=None, temb=args["vec"],
+                    image_rotary_emb=args["pe"], **block_kwargs,
+                )
+                return {"img": img, "txt": txt}
+
+            args = dict(img=hidden_states, txt=encoder_hidden_states, vec=temb,
+                        pe=image_rotary_emb, transformer_options=options)
+            replace = replacements.get(("double_block", i))
+            out = run(args) if replace is None else replace(args, {"original_block": run})
+            for patch in patches.get("double_block", ()):
+                out = patch(dict(**out, x=x, block_index=i, transformer_options=options))
+            hidden_states, encoder_hidden_states = out["img"], out["txt"]
+            if i < len(residuals) and residuals[i] is not None:
+                add = residuals[i]
+                hidden_states[:, :add.shape[1]] += add
             if i >= num_resident:
                 free[i % 2] = torch.cuda.Event()
                 free[i % 2].record(compute)
@@ -189,37 +215,30 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
         control=None,
         **kwargs,
     ):
-        if control is not None:
-            raise NotImplementedError("Nunchaku Qwen-Image models do not support ControlNet in ComfyUI yet")
         ref_method = kwargs.get("ref_latents_method", self.default_ref_method)
-        if ref_latents is not None and ref_method == "index_timestep_zero":
-            raise NotImplementedError(
-                "reference_latents_method 'index_timestep_zero' (per-token timesteps) is not supported by Nunchaku models"
-            )
         if additional_t_cond is not None:
             raise NotImplementedError("additional timestep conditioning is not supported by this Nunchaku model")
-        if transformer_options.get("patches") or transformer_options.get("patches_replace", {}).get("dit"):
-            self._warn_once(
-                "patches", "Nunchaku: transformer patches (e.g. from model-patching nodes) are ignored by this model"
-            )
-        if attention_mask is not None:
-            masked = (
-                (attention_mask < 0).any() if torch.is_floating_point(attention_mask) else (attention_mask == 0).any()
-            )
-            if masked:
-                # as in the Nunchaku diffusers model: text padding is attended to
-                self._warn_once("mask", "Nunchaku Qwen-Image: the text attention mask is ignored")
+        options = transformer_options.copy()
+        patches = options.get("patches", {})
+        unsupported = set(patches) - {"post_input", "double_block"}
+        if unsupported:
+            raise ValueError(f"Unsupported Qwen attention patches: {sorted(unsupported)}")
 
         self._sync_loras(transformer_options)
 
         hidden_states, img_ids, orig_shape = self.process_img(x)
         num_embeds = hidden_states.shape[1]
-        if ref_latents is not None:
+        split = None
+        if ref_latents:
+            options["reference_image_num_tokens"] = []
+            if ref_method == "index_timestep_zero":
+                split = num_embeds
+                timesteps = torch.cat((timesteps, torch.zeros_like(timesteps)))
             # Qwen-Image-Edit: reference images join the image tokens, placed as in ComfyUI's _forward
             h = w = index = 0
             for ref in ref_latents:
                 h_offset = w_offset = 0
-                if ref_method == "index":
+                if ref_method in ("index", "index_timestep_zero"):
                     index += 1
                 elif ref_method == "negative_index":
                     index -= 1
@@ -232,6 +251,7 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
                     h = max(h, ref.shape[-2] + h_offset)
                     w = max(w, ref.shape[-1] + w_offset)
                 ref_tokens, ref_ids, _ = self.process_img(ref, index=index, h_offset=h_offset, w_offset=w_offset)
+                options["reference_image_num_tokens"].append(ref_tokens.shape[1])
                 hidden_states = torch.cat([hidden_states, ref_tokens], dim=1)
                 img_ids = torch.cat([img_ids, ref_ids], dim=1)
         txt_start = round(
@@ -242,18 +262,33 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
         )
         txt_len = context.shape[1]
         txt_ids = torch.arange(txt_start, txt_start + txt_len, device=x.device).reshape(1, -1, 1).repeat(1, 1, 3)
-        # every batch entry shares the same positions; EmbedND -> (1, 1, S, D/2, 2, 2) float32 rotation matrices
-        pe = self.pe_embedder(torch.cat((txt_ids, img_ids[:1]), dim=1))[0, 0]
-        freqs = torch.complex(pe[..., 0, 0], pe[..., 1, 0])  # cos + i sin, (S, D/2)
-        image_rotary_emb = (freqs[txt_len:], freqs[:txt_len])  # (image, text) as the Nunchaku blocks take them
-
         t = self.transformer
         hidden_states = t.img_in(hidden_states)
         encoder_hidden_states = t.txt_in(t.txt_norm(context))
         temb = t.time_text_embed(timesteps.to(hidden_states.dtype), hidden_states)
+        for patch in patches.get("post_input", ()):
+            out = patch(dict(img=hidden_states, txt=encoder_hidden_states, img_ids=img_ids,
+                             txt_ids=txt_ids.expand(x.shape[0], -1, -1), transformer_options=options))
+            hidden_states, encoder_hidden_states = out["img"], out["txt"]
+            img_ids, txt_ids = out["img_ids"], out["txt_ids"]
+        # Shared geometry across the batch. Retain fp32 phase precision through the complex conversion.
+        pe = self.pe_embedder(torch.cat((txt_ids[:1], img_ids[:1]), dim=1))[0, 0]
+        freqs = torch.complex(pe[..., 0, 0], pe[..., 1, 0])
+        txt_len = encoder_hidden_states.shape[1]
+        image_rotary_emb = (freqs[txt_len:], freqs[:txt_len])
+        mask = None
+        if attention_mask is not None:
+            if attention_mask.ndim != 2 or attention_mask.shape[-1] != txt_len:
+                raise ValueError("Qwen text mask must have shape [batch, text tokens]")
+            mask = attention_mask.to(device=x.device)
+            if not torch.is_floating_point(mask):
+                mask = torch.zeros_like(mask, dtype=x.dtype).masked_fill_(mask == 0, torch.finfo(x.dtype).min)
+            mask = torch.nn.functional.pad(mask.to(x.dtype), (0, hidden_states.shape[1]))[:, None, None, :]
 
-        hidden_states = self._run_blocks(hidden_states, encoder_hidden_states, temb, image_rotary_emb)
-
+        hidden_states = self._run_blocks(hidden_states, encoder_hidden_states, temb, image_rotary_emb,
+                                         split, mask, control, options, x)
+        if split is not None:
+            temb = temb.chunk(2)[0]
         hidden_states = t.proj_out(t.norm_out(hidden_states, temb))
         hidden_states = hidden_states[:, :num_embeds].view(
             orig_shape[0], orig_shape[-3], orig_shape[-2] // 2, orig_shape[-1] // 2, orig_shape[1], 2, 2

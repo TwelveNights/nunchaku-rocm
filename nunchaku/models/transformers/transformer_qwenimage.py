@@ -196,7 +196,7 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
 
         self.scale_shift = scale_shift
 
-    def _modulate(self, x: torch.Tensor, mod_params: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+    def _modulate(self, x: torch.Tensor, mod_params: torch.Tensor, split: int | None = None):
         """
         Apply modulation to input tensor.
 
@@ -212,10 +212,24 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
         tuple
             Modulated tensor and gate tensor.
         """
+        if split is not None:
+            if mod_params.shape[0] != 2 * x.shape[0] or not 0 < split < x.shape[1]:
+                raise ValueError("Expected target and zero-time modulation for each image and a nonempty reference")
+            target, reference = mod_params.chunk(2)
+            first, first_gate = self._modulate(x[:, :split], target)
+            rest, rest_gate = self._modulate(x[:, split:], reference)
+            return torch.cat((first, rest), 1), (first_gate, rest_gate)
         shift, scale, gate = mod_params.chunk(3, dim=-1)
-        if self.scale_shift != 0:
-            scale.add_(self.scale_shift)
+        if self.scale_shift:
+            scale = scale + self.scale_shift
         return x * scale.unsqueeze(1) + shift.unsqueeze(1), gate.unsqueeze(1)
+
+    @staticmethod
+    def _gated_update(x, update, gate, split):
+        if split is None:
+            return x + gate * update
+        return torch.cat((x[:, :split] + gate[0] * update[:, :split],
+                          x[:, split:] + gate[1] * update[:, split:]), dim=1)
 
     def forward(
         self,
@@ -225,6 +239,7 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
         temb: torch.Tensor,
         image_rotary_emb: Optional[Tuple[torch.Tensor, torch.Tensor]] = None,
         joint_attention_kwargs: Optional[Dict[str, Any]] = None,
+        timestep_zero_index: int | None = None,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """
         Forward pass for NunchakuQwenImageTransformerBlock.
@@ -251,7 +266,7 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
         """
         # Get modulation parameters for both streams
         img_mod_params = self.img_mod(temb)  # [B, 6*dim]
-        txt_mod_params = self.txt_mod(temb)  # [B, 6*dim]
+        txt_mod_params = self.txt_mod(temb[:encoder_hidden_states.shape[0]])  # [B, 6*dim]
 
         # nunchaku's mod_params is [B, 6*dim] instead of [B, dim*6]
         img_mod_params = (
@@ -266,7 +281,7 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
 
         # Process image stream - norm1 + modulation
         img_normed = self.img_norm1(hidden_states)
-        img_modulated, img_gate1 = self._modulate(img_normed, img_mod1)
+        img_modulated, img_gate1 = self._modulate(img_normed, img_mod1, timestep_zero_index)
 
         # Process text stream - norm1 + modulation
         txt_normed = self.txt_norm1(encoder_hidden_states)
@@ -285,14 +300,14 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
         img_attn_output, txt_attn_output = attn_output
 
         # Apply attention gates and add residual (like in Megatron)
-        hidden_states = hidden_states + img_gate1 * img_attn_output
+        hidden_states = self._gated_update(hidden_states, img_attn_output, img_gate1, timestep_zero_index)
         encoder_hidden_states = encoder_hidden_states + txt_gate1 * txt_attn_output
 
         # Process image stream - norm2 + MLP
         img_normed2 = self.img_norm2(hidden_states)
-        img_modulated2, img_gate2 = self._modulate(img_normed2, img_mod2)
+        img_modulated2, img_gate2 = self._modulate(img_normed2, img_mod2, timestep_zero_index)
         img_mlp_output = self.img_mlp(img_modulated2)
-        hidden_states = hidden_states + img_gate2 * img_mlp_output
+        hidden_states = self._gated_update(hidden_states, img_mlp_output, img_gate2, timestep_zero_index)
 
         # Process text stream - norm2 + MLP
         txt_normed2 = self.txt_norm2(encoder_hidden_states)

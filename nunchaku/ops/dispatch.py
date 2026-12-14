@@ -81,6 +81,7 @@ def scaled_dot_product_attention(
     head_dim = query.shape[-1]
     if (
         get_backend() != "triton"
+        or not query.is_cuda
         or attn_mask is not None
         or query.dtype not in (torch.float16, torch.bfloat16)
         or not (key.dtype == value.dtype == query.dtype)
