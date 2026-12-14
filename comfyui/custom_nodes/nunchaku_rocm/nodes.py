@@ -15,6 +15,7 @@ from safetensors import safe_open
 
 from .adapter import NunchakuFluxAdapter
 from .lora import LoraMixin
+from .diagnostics import Diagnostics
 
 logger = logging.getLogger(__name__)
 
@@ -174,8 +175,18 @@ def load_model(
     """
     with safe_open(path, framework="pt") as f:
         metadata = f.metadata() or {}
+    if "quant_rocm" in metadata or json.loads(metadata.get("config", "{}")).get("_class_name") in (
+        "QwenImage21Transformer2DModel", "Flux3Transformer2DModel"
+    ):
+        from .native import load_native
+        return load_native(path, dtype=dtype)
     if "config" not in metadata or "quantization_config" not in metadata:
         raise ValueError(f"{os.path.basename(path)} is not a Nunchaku SVDQuant checkpoint (no config metadata)")
+    spec = json.loads(metadata["quantization_config"])
+    if spec.get("weight_layout") == "plain" or spec.get("linear_backend") == "w8a16":
+        raise ValueError("Mixed plain W8A16 and packed W4A4 layout. Use a standard Nunchaku INT4 checkpoint.")
+    if spec.get("weight", {}).get("dtype") != "int4" or spec["weight"].get("group_size") != 64:
+        raise ValueError("Expected signed group-64 Nunchaku INT4. FP4 and INT8 require their own loaders.")
     config = json.loads(metadata["config"])
     unet_config, model_config_cls = comfy_unet_config(config)
 
@@ -248,7 +259,7 @@ class NunchakuDiTLoader:
 
     RETURN_TYPES = ("MODEL",)
     FUNCTION = "load"
-    CATEGORY = "Nunchaku (ROCm)"
+    CATEGORY = "Quant ROCm/Model Loaders"
     DESCRIPTION = (
         "Loads a Nunchaku 4-bit SVDQuant FLUX.1, FLUX.2 [klein], Qwen-Image, Z-Image or SDXL model for AMD GPUs "
         "(Triton backend, native int4 kernels on RDNA3). Use ComfyUI's own CLIP and VAE loaders for the text "
@@ -256,6 +267,11 @@ class NunchakuDiTLoader:
     )
 
     def load(self, model_name: str, cpu_offload: str = "auto", num_blocks_on_gpu: int = 1):
+        if os.name == "nt":
+            from . import windows_setup
+
+            if windows_setup.MESSAGE:
+                raise RuntimeError(windows_setup.MESSAGE)
         path = folder_paths.get_full_path_or_raise("diffusion_models", model_name)
         return (load_model(path, cpu_offload=cpu_offload, num_blocks_on_gpu=num_blocks_on_gpu),)
 
@@ -278,7 +294,7 @@ class NunchakuLoraLoader:
 
     RETURN_TYPES = ("MODEL",)
     FUNCTION = "load"
-    CATEGORY = "Nunchaku (ROCm)"
+    CATEGORY = "Quant ROCm/Model Extensions"
     DESCRIPTION = "Applies a LoRA (ComfyUI, kohya or diffusers format) to a Nunchaku FLUX.1, FLUX.2 [klein], Z-Image, Qwen-Image or SDXL model."
 
     def load(self, model: comfy.model_patcher.ModelPatcher, lora_name: str, strength: float):
@@ -296,8 +312,36 @@ def add_lora(model: comfy.model_patcher.ModelPatcher, path: str, strength: float
     return out
 
 
-NODE_CLASS_MAPPINGS = {"NunchakuRocmDiTLoader": NunchakuDiTLoader, "NunchakuRocmLoraLoader": NunchakuLoraLoader}
+class QuantRocmLoader:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "model_name": (folder_paths.get_filename_list("diffusion_models"),),
+            "execution": (["auto", "w4a16", "w4a4"], {"default": "auto",
+                "tooltip": "Auto uses W4A16 decompression for calibrated files and W4A4 for supported SVDQuant files."}),
+        }}
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "load"
+    CATEGORY = "Quant ROCm/Model Loaders"
+    DESCRIPTION = "Load calibrated Quant ROCm INT4 or Qwen 2.1 / FLUX.3 Nunchaku INT4 with native ComfyUI conditioning."
+
+    def load(self, model_name, execution):
+        from .native import load_native
+
+        path = folder_paths.get_full_path_or_raise("diffusion_models", model_name)
+        return (load_native(path, mode=execution),)
+
+
+NODE_CLASS_MAPPINGS = {
+    "NunchakuRocmDiTLoader": NunchakuDiTLoader,
+    "NunchakuRocmLoraLoader": NunchakuLoraLoader,
+    "QuantRocmLoader": QuantRocmLoader,
+    "QuantRocmDiagnostics": Diagnostics,
+}
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "NunchakuRocmDiTLoader": "Nunchaku DiT Loader (ROCm)",
-    "NunchakuRocmLoraLoader": "Nunchaku LoRA Loader (ROCm)",
+    "NunchakuRocmDiTLoader": "Quant ROCm · Nunchaku DiT Loader (ROCm)",
+    "NunchakuRocmLoraLoader": "Quant ROCm · Nunchaku LoRA Loader (ROCm)",
+    "QuantRocmLoader": "Quant ROCm · Calibrated INT4 Loader",
+    "QuantRocmDiagnostics": "Quant ROCm · Inspect Model and GPU",
 }

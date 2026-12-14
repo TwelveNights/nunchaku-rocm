@@ -16,8 +16,7 @@ MANAGER = Path(os.getenv("QUANT_ROCM_PACK", ROOT.parent / "ComfyUI-nunchaku-rocm
 @pytest.mark.skipif(not MANAGER.is_dir(), reason="set QUANT_ROCM_PACK")
 def test_adapter_parity():
     for path in SOURCE.glob("*.py"):
-        if path.name not in {"nodes.py", "__init__.py"}:
-            assert path.read_bytes() == (MANAGER / path.name).read_bytes(), path.name
+        assert path.read_bytes() == (MANAGER / path.name).read_bytes(), path.name
 
 
 @pytest.fixture(scope="module")
