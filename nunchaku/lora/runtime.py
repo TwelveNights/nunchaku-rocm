@@ -451,14 +451,14 @@ class _LoraHook:
     """Forward hook adding ``sum_i up_i(down_i(x))`` to a layer without an SVDQuant low-rank branch."""
 
     def __init__(self):
-        self.pairs: list[tuple] = []
+        self.names: list[tuple[str, str]] = []
+
+    def pairs(self, module):
+        return [(getattr(module, d), getattr(module, u)) for d, u in self.names]
 
     def __call__(self, module, args, output):
         x = args[0]
-        for down, up in self.pairs:
-            if down.device != x.device:  # the model moved since the LoRAs were attached
-                self.pairs = [(d.to(x.device), u.to(x.device)) for d, u in self.pairs]
-                return self(module, args, output)
+        for down, up in self.pairs(module):
             if down.dim() == 4:  # conv LoRA: a k x k conv down to rank r, then a 1 x 1 conv up
                 h = torch.nn.functional.conv2d(
                     x.to(down.dtype), down, None, module.stride, module.padding, module.dilation
@@ -502,7 +502,10 @@ def attach_lora(module: nn.Module, pairs: list[tuple[torch.Tensor, torch.Tensor]
             downs.append(torch.zeros(n_in, pad))
             ups.append(torch.zeros(n_out, pad))
         dev, dt = base_down.device, base_down.dtype
-        module._lora_base = (prefix, base_down, base_up)
+        # Follow module.to() across unload/reload without serializing temporary branch state.
+        module._lora_base = prefix
+        module.register_buffer("_lora_down", base_down, persistent=False)
+        module.register_buffer("_lora_up", base_up, persistent=False)
         pd.data = torch.cat([base_down, torch.cat(downs, 1).to(dev, dt)], 1).contiguous()
         pu.data = torch.cat([base_up, torch.cat(ups, 1).to(dev, dt)], 1).contiguous()
     else:
@@ -515,7 +518,11 @@ def attach_lora(module: nn.Module, pairs: list[tuple[torch.Tensor, torch.Tensor]
                     raise ValueError(f"conv LoRA for a {type(module).__name__}")
                 d, kernel = d
                 d = d.view(d.shape[0], module.in_channels // module.groups, *kernel)
-            hook.pairs.append((d.to(p.device, p.dtype), u.to(p.device, p.dtype)))
+            index = len(hook.names)
+            names = f"_lora_down_{index}", f"_lora_up_{index}"
+            module.register_buffer(names[0], d.to(p.device, p.dtype), persistent=False)
+            module.register_buffer(names[1], u.to(p.device, p.dtype), persistent=False)
+            hook.names.append(names)
         module._lora_hook = hook
         module._lora_hook_handle = module.register_forward_hook(hook)
 
@@ -523,12 +530,14 @@ def attach_lora(module: nn.Module, pairs: list[tuple[torch.Tensor, torch.Tensor]
 def detach_lora(module: nn.Module) -> None:
     """Remove what :func:`attach_lora` added (no-op if nothing is attached)."""
     if hasattr(module, "_lora_base"):
-        prefix, base_down, base_up = module._lora_base
+        prefix = module._lora_base
         pd, pu = getattr(module, prefix + "proj_down"), getattr(module, prefix + "proj_up")
-        dev = pd.device  # the model may have moved since the LoRAs were attached
-        pd.data, pu.data = base_down.to(dev), base_up.to(dev)
-        del module._lora_base
+        pd.data, pu.data = module._lora_down, module._lora_up
+        del module._lora_base, module._lora_down, module._lora_up
     if hasattr(module, "_lora_hook"):
+        for names in module._lora_hook.names:
+            for name in names:
+                delattr(module, name)
         module._lora_hook_handle.remove()
         del module._lora_hook, module._lora_hook_handle
 

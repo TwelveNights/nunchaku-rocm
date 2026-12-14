@@ -32,8 +32,15 @@ logger = logging.getLogger(__name__)
 def _copy_block(src: nn.Module, dst: nn.Module) -> None:
     """Copy an offloaded block into a GPU buffer block. LoRAs make a block's low-rank tensors larger, so a buffer
     tensor is reallocated when its shape differs; LoRA hooks (layers without a low-rank branch) are carried over."""
+    def tensors(block):
+        yield from block.parameters()
+        # Hook tensors are attached separately. Saved SVD branches stay on the CPU.
+        for name, value in block.named_buffers():
+            if not name.rsplit(".", 1)[-1].startswith("_lora_"):
+                yield value
+
     with torch.no_grad():
-        for s, d in zip(list(src.parameters()) + list(src.buffers()), list(dst.parameters()) + list(dst.buffers())):
+        for s, d in zip(tensors(src), tensors(dst), strict=True):
             if d.shape != s.shape:
                 d.data = torch.empty(s.shape, dtype=s.dtype, device=d.device)
             d.copy_(s, non_blocking=True)
@@ -44,7 +51,7 @@ def _copy_block(src: nn.Module, dst: nn.Module) -> None:
 
             detach_lora(dm)
             if hook is not None:
-                attach_lora(dm, hook.pairs)
+                attach_lora(dm, hook.pairs(sm))
 
 
 class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):

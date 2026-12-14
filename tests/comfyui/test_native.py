@@ -145,3 +145,37 @@ def test_lite_manifest_and_names(pack):
     targets[0]["precision"] = "fp4"
     with pytest.raises(ValueError, match="mixed"):
         read()
+
+
+def test_switch_and_unload_staged_lora(pack):
+    import copy
+    from manager_pack.qwen_image import _copy_block
+    from nunchaku.lora.runtime import attach_lora, detach_lora
+    from nunchaku.models.linear import SVDQW4A4Linear
+
+    layer = SVDQW4A4Linear(128, 128, rank=32, device="cpu", torch_dtype=torch.float32)
+    block = torch.nn.Sequential(layer, torch.nn.Linear(128, 128))
+    slot = copy.deepcopy(block)
+    down, up = torch.randn(3, 128), torch.randn(128, 3)
+    layer.proj_down.data.normal_()
+    layer.proj_up.data.normal_()
+    original = layer.proj_down.clone(), layer.proj_up.clone()
+    x = torch.randn(5, 128)
+    base = block[1](x)
+    for strength in (-0.5, 1.0, 0):
+        for module in block:
+            if strength:
+                attach_lora(module, [(down, up * strength), (down, up * strength)])
+            else:
+                detach_lora(module)
+        _copy_block(block, slot)
+        assert slot[0].proj_down.shape[-1] == (48 if strength else 32)
+        torch.testing.assert_close(slot[0].proj_down[:, :32], original[0])
+        torch.testing.assert_close(slot[0].proj_up[:, :32], original[1])
+        torch.testing.assert_close(slot[1](x), base + 2 * strength * (x @ down.T @ up.T))
+        assert not any("_lora" in k for k in block.state_dict())
+        if strength:
+            block.double()
+            assert all(t.dtype == torch.float64 for n, t in block.named_buffers() if "_lora" in n)
+            block.float()
+    assert not list(block.named_buffers())
