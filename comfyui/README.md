@@ -50,3 +50,24 @@ python comfyui/scripts/check_upgrade.py --comfy "$C" --release /path/to/released
 ```
 
 A CPU-only run skips device tests. The opt-in benchmark node in scripts/benchmark_metrics.py wraps the private server's executor. Keep it out of shared and normal installations.
+
+## Check encoders and controls
+
+The FLUX.1 test compares the tokens and embeddings for two prompts and an empty prompt. It also applies a synthetic rank-four CLIP-L update through ComfyUI's native LoRA API, checks the T5 sequence for interference and measures recovery after removing the update. This is an isolation check. It does not measure the artistic effect of a trained encoder LoRA.
+
+```sh
+T="$C/models/text_encoders"
+python comfyui/scripts/check_encoders.py --comfy "$C" --clip-l "$T/clip_l.safetensors" \
+  --reference "$T/t5xxl_fp16.safetensors" --candidate "$T/t5xxl_fp8_e4m3fn_scaled.safetensors"
+```
+
+For the following cases, use a 1024² source such as the first image from Klein 4B. The helper adds 128 transparent pixels on both sides. It also draws a synthetic pose with one arm raised and generates four Qwen 2.1 Union prompts. The strength sweep runs in one private server. Inspect the arm and leg positions across the outputs. The mask score compares RGB inside and outside the transparent area, where the original side pixels are black.
+
+```sh
+python comfyui/scripts/prepare_controls.py --out cases --reference klein.png
+python comfyui/scripts/run_workflows.py --comfy "$C" --runs 1 --out poses --image cases/pose.png \
+  cases/pose-base.json cases/pose-zero.json cases/pose-half.json cases/pose-full.json
+python comfyui/scripts/check_outputs.py poses/pose-base-run1.png poses/pose-zero-run1.png
+python comfyui/scripts/run_workflows.py --comfy "$C" --runs 1 --out fill --image cases/expanded.png cases/outpaint.json
+python comfyui/scripts/check_outputs.py cases/expanded.png fill/outpaint-run1.png --mask cases/expanded.png
+```
