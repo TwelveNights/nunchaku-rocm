@@ -77,3 +77,28 @@ def test_invalid_group():
     for group in (0, -2, 1, 6):
         with pytest.raises(ValueError, match="group"):
             PackedLinear(data, group, "w4a16")
+
+
+def test_kitchen_tiles_and_metadata(tmp_path):
+    from nunchaku.quantization.kitchen import FORMAT, LAYOUT, read_layer, to_tiles
+
+    data, _ = quantize(torch.randn(384, 256).half(), torch.ones(256), rank=16)
+    tiles = to_tiles(data)
+    # Independent addressing check for an interior tile.
+    torch.testing.assert_close(tiles["weight"][1, 2].reshape(128, 32), data["qweight"][128:256, 64:96])
+    torch.testing.assert_close(tiles["weight_scale"][1, 2], data["wscales"][2, 128:256])
+    torch.testing.assert_close(tiles["proj_up"][1], data["proj_up"][128:256].T)
+    for opts in ({}, {"act_unsigned": True}, {"format": "nvfp4"}, {"lowrank_branch_input_basis": "post_smoothing"}):
+        meta = {"format": FORMAT, "layout": LAYOUT, **opts}
+        tiles["comfy_quant"] = torch.tensor(list(json.dumps(meta).encode()), dtype=torch.uint8)
+        path = tmp_path / "tile.safetensors"
+        save_file({"layer." + key: value for key, value in tiles.items()}, path)
+        with safe_open(path, framework="pt") as f:
+            if opts:
+                with pytest.raises(ValueError):
+                    read_layer(f, "layer")
+            else:
+                out, consumed = read_layer(f, "layer")
+                assert consumed == set(f.keys())
+                for key in out:
+                    assert torch.equal(data[key], out[key])

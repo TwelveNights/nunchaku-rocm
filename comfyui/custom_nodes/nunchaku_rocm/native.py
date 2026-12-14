@@ -17,7 +17,9 @@ PARTS = ("qweight", "wscales", "smooth_factor", "proj_down", "proj_up")
 
 def _name(key, family):
     if family == QWEN21:
-        return key.replace(".img_mlp.net.0.proj", ".img_mlp.gate_up").replace(".img_mlp.net.2", ".img_mlp.out")
+        return key.replace(".img_mlp.net.0.proj", ".img_mlp.gate_up").replace(
+            ".img_mlp.net.2", ".img_mlp.out"
+        )
     if family != FLUX3:
         return key
     for old, new in (
@@ -57,7 +59,9 @@ def _unpack_svdq(data, rank):
     if data["qweight"].dtype != torch.int8 or data["wscales"].shape != (half // 32, n):
         raise ValueError("Expected signed group-64 Nunchaku W4A4 storage")
     layer = SVDQW4A4Linear(half * 2, n, rank=rank, bias=False, device="meta")
-    layer.load_state_dict({**data, "smooth_factor_orig": data["smooth_factor"]}, assign=True)
+    layer.load_state_dict(
+        {**data, "smooth_factor_orig": data["smooth_factor"]}, assign=True
+    )
     convert_svdq_linear_to_natural_layout(layer)
     return {k: getattr(layer, k).detach() for k in PARTS}
 
@@ -89,6 +93,7 @@ def _project(name, data, family, order):
 def _load_weights(f, metadata, mode, dtype):
     from nunchaku.quantization.int4 import FORMAT, PackedLinear
 
+    kitchen = False
     if "quant_rocm" in metadata:
         recipe = json.loads(metadata["quant_rocm"])
         if recipe.get("format") != FORMAT:
@@ -97,6 +102,18 @@ def _load_weights(f, metadata, mode, dtype):
         family, order = None, None
         if mode == "auto":
             mode = "w4a16"
+    elif any(key.endswith(".comfy_quant") for key in f.keys()):
+        from nunchaku.quantization.kitchen import read_layer
+
+        kitchen = True
+        group, family, order = 64, None, None
+        names = [
+            key.removesuffix(".comfy_quant")
+            for key in f.keys()
+            if key.endswith(".comfy_quant")
+        ]
+        if mode == "auto":
+            mode = "w4a4"
     else:
         family = json.loads(metadata["config"])["_class_name"]
         quant = json.loads(metadata["quantization_config"])
@@ -119,15 +136,21 @@ def _load_weights(f, metadata, mode, dtype):
     for source in names:
         mm.throw_exception_if_processing_interrupted()
         data = {}
+        if kitchen:
+            data, used = read_layer(f, source)
+            remaining.difference_update(used)
         for part in PARTS:
             key = f"{source}.{part}"
-            remaining.remove(key)
-            data[part] = f.get_tensor(key)
+            if not kitchen:
+                remaining.remove(key)
+                data[part] = f.get_tensor(key)
             if part != "qweight":
-                if data[part].dtype not in (torch.float16, torch.bfloat16):
+                if data[part].dtype not in (torch.float16, torch.bfloat16) and not (
+                    kitchen and data[part].dtype == torch.float32
+                ):
                     raise ValueError(f"Expected FP16/BF16 in {key}")
                 data[part] = data[part].to(dtype)
-        if data["proj_down"].shape[-1] != rank:
+        if not kitchen and data["proj_down"].shape[-1] != rank:
             raise ValueError(f"Rank mismatch in {source}")
         bias = None
         if source + ".bias" in remaining:
@@ -147,7 +170,9 @@ def _load_weights(f, metadata, mode, dtype):
         tensor = f.get_tensor(key)
         if family == FLUX3 and key == "norm_out.linear.weight":
             tensor = torch.cat(tensor.chunk(2)[::-1])
-        dense[_name(key, family)] = tensor.to(dtype) if tensor.is_floating_point() else tensor
+        dense[_name(key, family)] = (
+            tensor.to(dtype) if tensor.is_floating_point() else tensor
+        )
     if family == FLUX3:
         # The conditioning branch in tonera Klein stays dense with split projections.
         for name in tuple(dense):
@@ -168,13 +193,17 @@ def load_native(path, mode="auto", dtype=torch.bfloat16):
     shapes = {
         **dense,
         **{
-            name + ".weight": torch.empty(layer.out_features, layer.in_features, device="meta", dtype=dtype)
+            name + ".weight": torch.empty(
+                layer.out_features, layer.in_features, device="meta", dtype=dtype
+            )
             for name, layer in layers.items()
         },
     }
     config = comfy.model_detection.model_config_from_unet(shapes, "", metadata=metadata)
     if config is None:
-        raise ValueError("Unknown native model architecture. Update ComfyUI and use a standalone diffusion model.")
+        raise ValueError(
+            "Unknown native model architecture. Update ComfyUI and use a standalone diffusion model."
+        )
     config.set_inference_dtype(dtype, None)
     config.custom_operations = None
     dense = config.process_unet_state_dict(dense)
@@ -184,7 +213,10 @@ def load_native(path, mode="auto", dtype=torch.bfloat16):
     modules = dict(dit.named_modules())
     for name, layer in layers.items():
         target = modules.get(name)
-        if not isinstance(target, torch.nn.Linear) or target.weight.shape != shapes[name + ".weight"].shape:
+        if (
+            not isinstance(target, torch.nn.Linear)
+            or target.weight.shape != shapes[name + ".weight"].shape
+        ):
             raise ValueError(f"Projection mismatch for native {name}")
         packed_bias = getattr(getattr(layer, "kernel", layer), "bias", None)
         if (target.bias is None) != (packed_bias is None):
@@ -193,7 +225,9 @@ def load_native(path, mode="auto", dtype=torch.bfloat16):
         modules[parent]._modules[child] = layer
     # Dense tensors must match exactly. A partially initialized meta model cannot be sampled safely.
     state = dit.state_dict()
-    packed_keys = {name + "." + key for name, layer in layers.items() for key in layer.state_dict()}
+    packed_keys = {
+        name + "." + key for name, layer in layers.items() for key in layer.state_dict()
+    }
     if set(dense) != set(state) - packed_keys:
         raise ValueError(
             f"Checkpoint does not match native model: {sorted(set(dense) ^ (set(state) - packed_keys))[:8]}"
@@ -208,4 +242,8 @@ def load_native(path, mode="auto", dtype=torch.bfloat16):
         type(dit).__name__,
         next(iter(layers.values())).mode,
     )
-    return NunchakuModelPatcher(model, load_device=mm.get_torch_device(), offload_device=mm.unet_offload_device())
+    return NunchakuModelPatcher(
+        model,
+        load_device=mm.get_torch_device(),
+        offload_device=mm.unet_offload_device(),
+    )
