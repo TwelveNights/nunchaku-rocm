@@ -65,11 +65,11 @@ def read_layer(f, name):
         raise ValueError(f"{name}: expected {FORMAT} with {LAYOUT}. Mixed formats require their own loader.")
     if (
         meta.get("act_unsigned", False)
-        or meta.get("lowrank_branch_input_basis", "raw") != "raw"
-        or meta.get("proj_down_smooth_folded", True) is not True
+        or meta.get("lowrank_branch_input_basis") != "raw"
+        or meta.get("proj_down_smooth_folded") is not True
         or meta.get("group_size", 64) != 64
     ):
-        raise ValueError(f"{name}: only signed group-64 tiles with raw-input correction are supported")
+        raise ValueError(f"{name}: expected signed group-64 tiles explicitly declaring raw input and folded proj_down")
     keys = ("weight", "weight_scale", "smooth_factor", "proj_up", "proj_down")
     data = {part: f.get_tensor(name + "." + part) for part in keys}
     return from_tiles(data), {key, *(name + "." + part for part in keys)}

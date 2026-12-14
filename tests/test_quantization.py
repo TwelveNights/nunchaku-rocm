@@ -88,8 +88,21 @@ def test_kitchen_tiles_and_metadata(tmp_path):
     torch.testing.assert_close(tiles["weight"][1, 2].reshape(128, 32), data["qweight"][128:256, 64:96])
     torch.testing.assert_close(tiles["weight_scale"][1, 2], data["wscales"][2, 128:256])
     torch.testing.assert_close(tiles["proj_up"][1], data["proj_up"][128:256].T)
-    for opts in ({}, {"act_unsigned": True}, {"format": "nvfp4"}, {"lowrank_branch_input_basis": "post_smoothing"}):
-        meta = {"format": FORMAT, "layout": LAYOUT, **opts}
+    for opts in (
+        {},
+        {"act_unsigned": True},
+        {"format": "nvfp4"},
+        {"proj_down_smooth_folded": None},
+        {"lowrank_branch_input_basis": None},
+        {"lowrank_branch_input_basis": "post_smoothing"},
+    ):
+        meta = {
+            "format": FORMAT,
+            "layout": LAYOUT,
+            "lowrank_branch_input_basis": "raw",
+            "proj_down_smooth_folded": True,
+            **opts,
+        }
         tiles["comfy_quant"] = torch.tensor(list(json.dumps(meta).encode()), dtype=torch.uint8)
         path = tmp_path / "tile.safetensors"
         save_file({"layer." + key: value for key, value in tiles.items()}, path)
