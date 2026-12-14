@@ -97,6 +97,13 @@ class NunchakuFluxPosEmbed(nn.Module):
         return emb.unsqueeze(1)
 
 
+def batch_rotemb(rotary: torch.Tensor, batch: int) -> torch.Tensor:
+    """Match the batch-major row order of flattened QKV for shared FLUX positions."""
+    if batch == 1:
+        return rotary
+    return rotary.repeat(batch, 1, 1, 1)
+
+
 def pack_rotemb(rotemb: torch.Tensor) -> torch.Tensor:
     """
     Pack rotary embeddings for efficient CUDA computation.

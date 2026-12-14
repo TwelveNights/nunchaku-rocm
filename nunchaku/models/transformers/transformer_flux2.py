@@ -30,7 +30,7 @@ from ...ops.backend import get_backend
 from ...ops.dispatch import scaled_dot_product_attention
 from ...ops.fused import fused_qkv_norm_rottary, fused_swiglu_mlp, interleave_swiglu_linear_
 from ...utils import get_precision_from_quantization_config, pad_tensor
-from ..embeddings import pack_rotemb
+from ..embeddings import batch_rotemb, pack_rotemb
 from ..linear import SVDQW4A4Linear
 from ..utils import fuse_linears
 from .utils import add_control
@@ -70,7 +70,7 @@ def _attention(
     return hidden_states.transpose(1, 2).reshape(batch_size, -1, heads * head_dim)
 
 
-def _pack_rotary_emb(freqs_cis: Tuple[torch.Tensor, torch.Tensor]) -> torch.Tensor:
+def _pack_rotary_emb(freqs_cis: Tuple[torch.Tensor, torch.Tensor], batch: int = 1) -> torch.Tensor:
     """
     Convert FLUX.2's ``(cos, sin)`` rotary embeddings to the layout the fused QKV RMSNorm+RoPE epilogue consumes.
 
@@ -83,13 +83,13 @@ def _pack_rotary_emb(freqs_cis: Tuple[torch.Tensor, torch.Tensor]) -> torch.Tens
     Returns
     -------
     torch.Tensor
-        Natural layout (S, D // 2, 1, 2) float32, last dim (sin, cos), on the Triton backend;
+        Natural layout (batch * S, D // 2, 1, 2) float32, last dim (sin, cos), on the Triton backend;
         the CUDA kernel's packed, 256-padded layout otherwise.
     """
     cos, sin = freqs_cis
     rotemb = torch.stack([sin[:, 0::2], cos[:, 0::2]], dim=-1).unsqueeze(-2).float().contiguous()
     if get_backend() == "triton":
-        return rotemb
+        return batch_rotemb(rotemb, batch)
     return pack_rotemb(pad_tensor(rotemb.unsqueeze(0), 256, 1))
 
 
@@ -161,8 +161,8 @@ class NunchakuFlux2Attention(Flux2Attention):
             # The upstream KV path provides one (cos, sin) pair for [text, reference, target].
             txt = encoder_hidden_states.shape[1]
             kwargs["num_txt_tokens"] = txt
-            rotary_emb_img = _pack_rotary_emb(tuple(x[txt:] for x in image_rotary_emb))
-            rotary_emb_txt = _pack_rotary_emb(tuple(x[:txt] for x in image_rotary_emb))
+            rotary_emb_img = _pack_rotary_emb(tuple(x[txt:] for x in image_rotary_emb), hidden_states.shape[0])
+            rotary_emb_txt = _pack_rotary_emb(tuple(x[:txt] for x in image_rotary_emb), hidden_states.shape[0])
         else:
             rotary_emb_img, rotary_emb_txt = image_rotary_emb
 
@@ -278,7 +278,7 @@ class NunchakuFlux2ParallelSelfAttention(Flux2ParallelSelfAttention):
         torch.Tensor, shape (B, T_txt + T_img, C)
         """
         if kwargs.get("kv_cache_mode") is not None:
-            image_rotary_emb = _pack_rotary_emb(image_rotary_emb)
+            image_rotary_emb = _pack_rotary_emb(image_rotary_emb, hidden_states.shape[0])
         qkv = fused_qkv_norm_rottary(hidden_states, self.qkv_proj, self.norm_q, self.norm_k, image_rotary_emb)
         attn_output = _attention(
             *qkv.chunk(3, dim=-1), self.heads, self.head_dim, attention_mask=attention_mask, **kwargs
@@ -521,13 +521,14 @@ class NunchakuFlux2Transformer2DModel(Flux2Transformer2DModel, NunchakuModelLoad
             txt_ids = txt_ids[0]
         image_rotary_emb = self.pos_embed(img_ids)
         text_rotary_emb = self.pos_embed(txt_ids)
-        rotary_emb_img = _pack_rotary_emb(image_rotary_emb)
-        rotary_emb_txt = _pack_rotary_emb(text_rotary_emb)
+        rotary_emb_img = _pack_rotary_emb(image_rotary_emb, hidden_states.shape[0])
+        rotary_emb_txt = _pack_rotary_emb(text_rotary_emb, hidden_states.shape[0])
         rotary_emb_single = _pack_rotary_emb(
             (
                 torch.cat([text_rotary_emb[0], image_rotary_emb[0]], dim=0),
                 torch.cat([text_rotary_emb[1], image_rotary_emb[1]], dim=0),
-            )
+            ),
+            hidden_states.shape[0],
         )
 
         for i, block in enumerate(self.transformer_blocks):

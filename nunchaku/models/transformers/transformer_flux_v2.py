@@ -23,7 +23,7 @@ from ...ops.fused import fused_gelu_mlp
 from ...utils import get_checkpoint_precision, pad_tensor
 from ..attention import NunchakuBaseAttention, NunchakuFeedForward
 from ..attention_processors.flux import NunchakuFluxFA2Processor, NunchakuFluxFP16AttnProcessor
-from ..embeddings import NunchakuFluxPosEmbed, pack_rotemb
+from ..embeddings import NunchakuFluxPosEmbed, batch_rotemb, pack_rotemb
 from ..linear import SVDQW4A4Linear
 from ..normalization import NunchakuAdaLayerNormZero, NunchakuAdaLayerNormZeroSingle
 from ..utils import fuse_linears
@@ -529,9 +529,9 @@ class NunchakuFluxTransformer2DModelV2(FluxTransformer2DModel, NunchakuModelLoad
             # the Triton gemm_w4a4 RMSNorm+RoPE epilogue consumes the natural,
             # pre-pack_rotemb layout directly (see nunchaku/ops/triton/gemm_w4a4.py)
             # and has no BLOCK_M-multiple padding requirement.
-            rotary_emb_txt = rotary_emb_txt.reshape(txt_tokens, *rotary_emb_txt.shape[2:])
-            rotary_emb_img = rotary_emb_img.reshape(img_tokens, *rotary_emb_img.shape[2:])
-            rotary_emb_single = rotary_emb_single.reshape(txt_tokens + img_tokens, *rotary_emb_single.shape[2:])
+            rotary_emb_txt = batch_rotemb(rotary_emb_txt.squeeze(0), hidden_states.shape[0])
+            rotary_emb_img = batch_rotemb(rotary_emb_img.squeeze(0), hidden_states.shape[0])
+            rotary_emb_single = batch_rotemb(rotary_emb_single.squeeze(0), hidden_states.shape[0])
         else:
             rotary_emb_txt = pack_rotemb(pad_tensor(rotary_emb_txt, 256, 1))
             rotary_emb_img = pack_rotemb(pad_tensor(rotary_emb_img, 256, 1))

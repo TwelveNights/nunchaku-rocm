@@ -29,3 +29,18 @@ def test_scoped_kernel_override(monkeypatch):
             assert w4a4.mode() == "force"
             raise InterruptedError
     assert w4a4.dispatch_status()["policy"] == "off"
+
+
+def test_shared_rotary_batch():
+    from nunchaku.models.embeddings import batch_rotemb
+    from nunchaku.models.transformers.transformer_flux2 import _pack_rotary_emb
+
+    # Different text and image lengths and non-square 1216 x 832 image tokens.
+    positions = torch.arange(19 + 76 * 52, dtype=torch.float32).unsqueeze(-1).expand(-1, 128)
+    for span in (slice(None, 19), slice(19, None), slice(None)):
+        freq = (positions[span].cos(), positions[span].sin())
+        single = _pack_rotary_emb(freq)
+        assert batch_rotemb(single, 1) is single
+        actual = _pack_rotary_emb(freq, batch=2)
+        assert actual.is_contiguous()
+        torch.testing.assert_close(actual, torch.cat([single, single]))
