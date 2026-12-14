@@ -28,7 +28,10 @@ class Capture:
         output = Path(config["stats"])
         source = folder_paths.get_full_path_or_raise("diffusion_models", config["model"])
         with open(source, "rb") as checkpoint:
-            config["source_sha256"] = hashlib.file_digest(checkpoint, "sha256").hexdigest()
+            digest = hashlib.sha256()
+            for chunk in iter(lambda: checkpoint.read(8 << 20), b""):
+                digest.update(chunk)
+            config["source_sha256"] = digest.hexdigest()
         config.pop("stats")  # Local absolute paths do not belong in portable metadata.
         pattern = re.compile(config["include"])
         sums, counts = {}, {}
