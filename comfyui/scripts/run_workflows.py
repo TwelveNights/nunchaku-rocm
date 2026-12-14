@@ -223,11 +223,17 @@ try:
                     "/view?" + urllib.parse.urlencode({k2: img[k2] for k2 in ("filename", "subfolder", "type")}),
                     raw=True,
                 )
-                name = f"{wf_name}-run{run + 1}" + (f"-{k}" if len(images) > 1 else "") + ".png"
+                name = f"{wf_name}-run{run + 1}" + (f"-{k}" if len(images) > 1 else "")
+                suffix = os.path.splitext(img["filename"])[1].lower()
+                if suffix not in (".png", ".jpg", ".jpeg", ".webp", ".mp4", ".mov", ".webm", ".mkv"):
+                    raise ValueError(f"Unsupported result type {suffix}")
+                name += suffix
                 if args.out:
                     with open(os.path.join(args.out, name), "wb") as f:
                         f.write(png)
                 ref = os.path.join(args.reference, name) if args.reference else None
+                if ref and suffix in (".mp4", ".mov", ".webm", ".mkv"):
+                    raise ValueError("Use decoded frames for video comparison")
                 if ref and os.path.exists(ref):
                     line += f"; PSNR vs reference {psnr(png, ref):.2f} dB"
                 elif ref:

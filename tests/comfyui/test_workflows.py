@@ -65,6 +65,7 @@ def test_prompt_links_and_models(name):
                 "control_net_name": "controlnet",
                 "name": "model_patches",
                 "clip_name": "text_encoders",
+                "text_encoder": "text_encoders",
                 "clip_name1": "text_encoders",
                 "clip_name2": "text_encoders",
             }.get(key, "diffusion_models")

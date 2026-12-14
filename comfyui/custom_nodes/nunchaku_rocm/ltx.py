@@ -127,19 +127,29 @@ class LTXLoader:
         }
 
     CATEGORY = "Quant ROCm/Model Loaders"
-    RETURN_TYPES = ("MODEL",)
+    RETURN_TYPES = ("MODEL", "VAE")
     FUNCTION = "load"
     DESCRIPTION = "Experimental. LTX-2.3 distilled 1.1 Lite INT4 transformer with the matching native checkpoint's audio and video connectors."
 
     def load(self, model_name, ckpt_name):
         from .native import load_native
 
-        return (
-            load_native(
-                folder_paths.get_full_path_or_raise("diffusion_models", model_name),
-                "w4a4",
-                ltx_checkpoint=folder_paths.get_full_path_or_raise(
-                    "checkpoints", ckpt_name
-                ),
-            ),
+        import comfy.sd
+
+        path = folder_paths.get_full_path_or_raise("checkpoints", ckpt_name)
+        model = load_native(
+            folder_paths.get_full_path_or_raise("diffusion_models", model_name),
+            "w4a4",
+            ltx_checkpoint=path,
         )
+        # The standard checkpoint loader would also materialize the original dense DiT.
+        with safe_open(path, framework="pt") as donor:
+            weights = {
+                k.removeprefix("vae."): donor.get_tensor(k)
+                for k in donor.keys() if k.startswith("vae.")
+            }
+            if not weights:
+                raise ValueError("Missing LTX-2.3 video VAE in the companion checkpoint")
+            vae = comfy.sd.VAE(sd=weights, metadata=donor.metadata())
+            vae.throw_exception_if_invalid()
+        return model, vae
