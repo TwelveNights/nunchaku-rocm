@@ -8,6 +8,9 @@ directly, so that they keep working on hardware where the extension does not
 exist.
 """
 
+import os
+from contextvars import ContextVar
+
 import torch
 import torch.nn.functional as F
 
@@ -64,6 +67,23 @@ def attention_fp16(
     load_cuda_ops().attention_fp16(q, k, v, o, scale)
 
 
+_attention = ContextVar("nunchaku_attention", default=None)
+
+
+def attention_status():
+    """Last completed call in this execution context, including the fallback reason."""
+    return _attention.get()
+
+
+def _sage_supported(query, key, value):
+    return (
+        torch.version.hip is not None
+        and query.shape == key.shape == value.shape
+        and query.shape[-1] == 128
+        and torch.cuda.get_device_properties(query.device).gcnArchName.split(":")[0] in ("gfx1100", "gfx1101", "gfx942")
+    )
+
+
 def scaled_dot_product_attention(
     query: torch.Tensor,
     key: torch.Tensor,
@@ -78,9 +98,13 @@ def scaled_dot_product_attention(
     Windows ROCm / RDNA3). Anything the kernel doesn't cover (a mask, fp32, a non-power-of-two head
     dim, a non-contiguous head dim) falls back to torch.
     """
+    policy = os.getenv("NUNCHAKU_ATTENTION", "auto").lower()
+    if policy not in ("auto", "sdpa", "triton", "sage"):
+        raise ValueError("NUNCHAKU_ATTENTION must be auto, sdpa, triton or sage")
     head_dim = query.shape[-1]
     if (
-        get_backend() != "triton"
+        policy == "sdpa"
+        or get_backend() != "triton"
         or not query.is_cuda
         or attn_mask is not None
         or query.dtype not in (torch.float16, torch.bfloat16)
@@ -90,11 +114,28 @@ def scaled_dot_product_attention(
         or head_dim & (head_dim - 1)
         or any(t.stride(-1) != 1 for t in (query, key, value))
     ):
-        return F.scaled_dot_product_attention(query, key, value, attn_mask=attn_mask, dropout_p=0.0, is_causal=False)
+        result = F.scaled_dot_product_attention(query, key, value, attn_mask=attn_mask, dropout_p=0.0, is_causal=False)
+        reason = "requested" if policy == "sdpa" else ("mask" if attn_mask is not None else "device, dtype or shape")
+        _attention.set(("sdpa", reason))
+        return result
+
+    reason = "default" if policy == "auto" else "requested"
+    if policy == "sage":
+        reason = "SageAttention needs tested ROCm hardware and equal HND shapes with head dimension 128"
+        if _sage_supported(query, key, value):
+            try:
+                from sageattention import sageattn
+            except (ImportError, OSError):
+                reason = "SageAttention-rocm is unavailable"
+            else:
+                result = sageattn(query, key, value, tensor_layout="HND", is_causal=False)
+                _attention.set(("sage", "opt-in INT8 attention"))
+                return result
 
     from .triton.attention import attention_fp16 as _attn
 
     batch_size, heads, tokens, _ = query.shape
     out = torch.empty(batch_size, tokens, heads * head_dim, dtype=query.dtype, device=query.device)
     _attn(query, key, value, out, head_dim**-0.5)
+    _attention.set(("triton", reason))
     return out.view(batch_size, tokens, heads, head_dim).transpose(1, 2)

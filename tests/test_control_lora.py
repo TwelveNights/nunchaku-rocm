@@ -34,3 +34,18 @@ def test_peft_alpha_and_negative_strength():
     torch.testing.assert_close(model(x), base)
     with pytest.raises(ValueError, match="DoRA"):
         _split_pairs({k + ".dora_scale": b})
+
+
+def test_optional_attention_never_drops_mask(monkeypatch):
+    from nunchaku.ops.dispatch import attention_status, scaled_dot_product_attention
+
+    q = torch.randn(1, 2, 8, 128)
+    mask = torch.tensor([True, False] * 4).view(1, 1, 1, 8)
+    expected = torch.nn.functional.scaled_dot_product_attention(q, q, q, attn_mask=mask)
+    for policy in ("auto", "triton", "sage", "sdpa"):
+        monkeypatch.setenv("NUNCHAKU_ATTENTION", policy)
+        torch.testing.assert_close(scaled_dot_product_attention(q, q, q, mask), expected)
+        assert attention_status()[0] == "sdpa"
+    monkeypatch.setenv("NUNCHAKU_ATTENTION", "invalid")
+    with pytest.raises(ValueError, match="NUNCHAKU_ATTENTION"):
+        scaled_dot_product_attention(q, q, q)

@@ -65,6 +65,9 @@ class Diagnostics:
                             reserved_bytes=torch.cuda.memory_reserved(device))
         mod = sys.modules.get("nunchaku.ops.triton.native.w4a4")
         info["process_kernels"] = mod.dispatch_status() if mod else "No W4A4 dispatch observed"
+        attention = sys.modules.get("nunchaku.ops.dispatch")
+        if attention is not None and hasattr(attention, "attention_status"):
+            info["last_attention_in_context"] = attention.attention_status()
         info["memory_scope"] = "Device memory at inspection time. Kernel counts cover this process, across files."
         text = json.dumps(info, indent=2)
         return {"ui": {"text": [text]}, "result": (text,)}
