@@ -15,6 +15,7 @@ from safetensors import safe_open
 
 from .adapter import NunchakuFluxAdapter
 from .lora import LoraMixin
+from .ltx import LTXLoader
 from .offload import should_stream, stage
 from .diagnostics import Diagnostics
 
@@ -343,10 +344,12 @@ NODE_CLASS_MAPPINGS = {
     "NunchakuRocmLoraLoader": NunchakuLoraLoader,
     "QuantRocmLoader": QuantRocmLoader,
     "QuantRocmDiagnostics": Diagnostics,
+    "QuantRocmLTXLoader": LTXLoader,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
     "NunchakuRocmDiTLoader": "Quant ROCm · Nunchaku DiT Loader (ROCm)",
     "NunchakuRocmLoraLoader": "Quant ROCm · Nunchaku LoRA Loader (ROCm)",
     "QuantRocmLoader": "Quant ROCm · Calibrated INT4 Loader",
     "QuantRocmDiagnostics": "Quant ROCm · Inspect Model and GPU",
+    "QuantRocmLTXLoader": "Quant ROCm · LTX-2.3 Lite (Experimental)",
 }

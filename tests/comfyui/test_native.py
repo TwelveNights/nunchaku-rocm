@@ -88,3 +88,60 @@ def test_z_control_and_interrupted_cleanup(pack):
             raise InterruptedError
     assert patch.temp_data is None
     assert not model.layers[0]._forward_hooks and not model.noise_refiner[0]._forward_hooks
+
+
+def test_lazy_windows_linears(pack, monkeypatch):
+    import comfy.memory_management
+    import comfy.ops
+    import pytest
+    from manager_pack.native import _assign_weights
+
+    monkeypatch.setattr(comfy.memory_management, "aimdo_enabled", True)
+    linear = comfy.ops.disable_weight_init.Linear
+    replacement = torch.nn.Linear(4, 3, bias=False)
+    dense = {"1.weight": torch.randn(2, 3), "1.bias": torch.randn(2)}
+
+    def model():
+        return torch.nn.Sequential(linear(4, 3, False), linear(3, 2, True))
+
+    dit = model()
+    assert dit[0].weight is None
+    _assign_weights(dit, {"0": replacement}, dense)
+    assert dit[0] is replacement
+    x = torch.randn(3, 4)
+    torch.testing.assert_close(dit(x), replacement(x) @ dense["1.weight"].T + dense["1.bias"])
+    with pytest.raises(ValueError, match="Bias mismatch"):
+        _assign_weights(model(), {"0": torch.nn.Linear(4, 3)}, dense)
+    with pytest.raises(ValueError, match="1.bias"):
+        _assign_weights(model(), {"0": replacement}, {"1.weight": dense["1.weight"]})
+    with pytest.raises(ValueError, match="Dense projection"):
+        _assign_weights(model(), {"0": replacement}, {**dense, "1.weight": torch.randn(3, 2)})
+
+
+def test_lite_manifest_and_names(pack):
+    import json
+    import pytest
+    from manager_pack.ltx import layers, map_ltx
+
+    assert map_ltx("transformer_blocks.0.audio_attn1.norm_k.weight") == "transformer_blocks.0.audio_attn1.k_norm.weight"
+    manifest = dict(schema="nunchaku_lite.runtime_manifest", nunchaku_format_version=1, component="transformer")
+    spec = dict(method="svdquant", runtime_manifest=manifest, rank=32, weight=dict(dtype="int4", group_size=64),
+                activation=dict(dtype="int4"))
+    targets = []
+    for i in range(48 * 28):
+        name = f"transformer_blocks.{i // 28}.projection{i % 28}"
+        targets.append(dict(name=name, checkpoint_prefix=name, nunchaku_op="svdq_w4a4",
+                            precision="int4", group_size=64, rank=32))
+    manifest["targets"] = targets
+
+    def read():
+        return layers(dict(quantization_config=json.dumps(spec)))
+
+    assert len(read()) == 1344
+    manifest["structural_patches"] = [{"op": "input_rotation"}]
+    with pytest.raises(ValueError, match="rotation"):
+        read()
+    manifest["structural_patches"] = []
+    targets[0]["precision"] = "fp4"
+    with pytest.raises(ValueError, match="mixed"):
+        read()

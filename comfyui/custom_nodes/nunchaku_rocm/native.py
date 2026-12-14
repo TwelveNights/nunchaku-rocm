@@ -16,6 +16,10 @@ PARTS = ("qweight", "wscales", "smooth_factor", "proj_down", "proj_up")
 
 
 def _name(key, family):
+    if family == "ltx23":
+        from .ltx import map_ltx
+
+        return map_ltx(key)
     if family == QWEN21:
         return key.replace(".img_mlp.net.0.proj", ".img_mlp.gate_up").replace(
             ".img_mlp.net.2", ".img_mlp.out"
@@ -58,12 +62,12 @@ def _unpack_svdq(data, rank):
     n, half = data["qweight"].shape
     if data["qweight"].dtype != torch.int8 or data["wscales"].shape != (half // 32, n):
         raise ValueError("Expected signed group-64 Nunchaku W4A4 storage")
-    layer = SVDQW4A4Linear(half * 2, n, rank=rank, bias=False, device="meta")
+    layer = SVDQW4A4Linear(half * 2, n, rank=rank, bias="bias" in data, device="meta")
     layer.load_state_dict(
         {**data, "smooth_factor_orig": data["smooth_factor"]}, assign=True
     )
     convert_svdq_linear_to_natural_layout(layer)
-    return {k: getattr(layer, k).detach() for k in PARTS}
+    return {k: getattr(layer, k).detach() for k in data}
 
 
 def _rows(data, parts):
@@ -90,11 +94,16 @@ def _project(name, data, family, order):
     yield name, data
 
 
-def _load_weights(f, metadata, mode, dtype):
+def _load_weights(f, metadata, mode, dtype, ltx=False):
     from nunchaku.quantization.int4 import FORMAT, PackedLinear
 
     kitchen = False
-    if "quant_rocm" in metadata:
+    if ltx:
+        from .ltx import layers as ltx_layers
+
+        family, order, group, rank = "ltx23", None, 64, 32
+        names = ltx_layers(metadata)
+    elif "quant_rocm" in metadata:
         recipe = json.loads(metadata["quant_rocm"])
         if recipe.get("format") != FORMAT:
             raise ValueError("Unknown Quant ROCm format revision")
@@ -154,13 +163,16 @@ def _load_weights(f, metadata, mode, dtype):
             raise ValueError(f"Rank mismatch in {source}")
         bias = None
         if source + ".bias" in remaining:
-            if family:
+            if family and not ltx:
                 raise ValueError("Unexpected packed SVDQuant bias")
             remaining.remove(source + ".bias")
             bias = f.get_tensor(source + ".bias").to(dtype)
         if family:
             remaining.discard(source + ".smooth_factor_orig")
+            if bias is not None:
+                data["bias"] = bias
             data = _unpack_svdq(data, rank)
+            bias = data.pop("bias", None)
         for name, tensors in _project(_name(source, family), data, family, order):
             if name in layers:
                 raise ValueError(f"Duplicate projection {name}")
@@ -184,12 +196,66 @@ def _load_weights(f, metadata, mode, dtype):
     return layers, dense
 
 
-def load_native(path, mode="auto", dtype=torch.bfloat16):
+def _has_bias(module):
+    return module.bias is not None or getattr(module, "comfy_need_lazy_init_bias", False)
+
+
+def _assign_weights(dit, layers, dense):
+    """Validate before assignment, including lazy ComfyUI Linear modules on Windows."""
+    modules = dict(dit.named_modules())
+    for name, layer in layers.items():
+        target = modules.get(name)
+        if not isinstance(target, torch.nn.Linear) or (
+            target.out_features, target.in_features
+        ) != (layer.out_features, layer.in_features):
+            raise ValueError(f"Projection mismatch for native {name}")
+        packed_bias = getattr(getattr(layer, "kernel", layer), "bias", None)
+        if _has_bias(target) != (packed_bias is not None):
+            raise ValueError(f"Bias mismatch for {name}")
+        parent, _, child = name.rpartition(".")
+        modules[parent]._modules[child] = layer
+
+    state = dit.state_dict()
+    packed_keys = {
+        name + "." + key for name, layer in layers.items() for key in layer.state_dict()
+    }
+    expected = set(state) - packed_keys
+    for name, module in dit.named_modules():
+        if isinstance(module, torch.nn.Linear) and module.weight is None:
+            # AIMDO defers allocation. These keys are absent from state_dict until assignment.
+            key = name + ".weight"
+            expected.add(key)
+            if key in dense and dense[key].shape != (module.out_features, module.in_features):
+                raise ValueError(f"Dense projection mismatch for {name}")
+            if _has_bias(module):
+                expected.add(name + ".bias")
+                if name + ".bias" in dense and dense[name + ".bias"].shape != (module.out_features,):
+                    raise ValueError(f"Dense bias mismatch for {name}")
+    if set(dense) != expected:
+        raise ValueError(
+            f"Checkpoint does not match native model: {sorted(set(dense) ^ expected)[:8]}"
+        )
+    dit.load_state_dict({**state, **dense}, assign=True)
+    dit.requires_grad_(False).eval()
+    if any(t.is_meta for t in [*dit.parameters(), *dit.buffers()]):
+        raise ValueError("Uninitialized tensors in native model")
+
+
+def load_native(path, mode="auto", dtype=torch.bfloat16, *, ltx_checkpoint=None):
     from .nodes import NunchakuModelPatcher
 
     with safe_open(path, framework="pt") as f:
         metadata = f.metadata() or {}
-        layers, dense = _load_weights(f, metadata, mode, dtype)
+        layers, dense = _load_weights(
+            f, metadata, mode, dtype, ltx=ltx_checkpoint is not None
+        )
+    if ltx_checkpoint is not None:
+        from .ltx import connectors
+
+        extra, metadata = connectors(ltx_checkpoint, dtype)
+        if extra.keys() & dense.keys():
+            raise ValueError("LTX-2.3 checkpoint already contains connectors")
+        dense.update(extra)
     shapes = {
         **dense,
         **{
@@ -210,32 +276,7 @@ def load_native(path, mode="auto", dtype=torch.bfloat16):
     model = config.get_model(shapes, "", device=torch.device("meta"))
     model.device = torch.device("cpu")
     dit = model.diffusion_model
-    modules = dict(dit.named_modules())
-    for name, layer in layers.items():
-        target = modules.get(name)
-        if (
-            not isinstance(target, torch.nn.Linear)
-            or target.weight.shape != shapes[name + ".weight"].shape
-        ):
-            raise ValueError(f"Projection mismatch for native {name}")
-        packed_bias = getattr(getattr(layer, "kernel", layer), "bias", None)
-        if (target.bias is None) != (packed_bias is None):
-            raise ValueError(f"Bias mismatch for {name}")
-        parent, _, child = name.rpartition(".")
-        modules[parent]._modules[child] = layer
-    # Dense tensors must match exactly. A partially initialized meta model cannot be sampled safely.
-    state = dit.state_dict()
-    packed_keys = {
-        name + "." + key for name, layer in layers.items() for key in layer.state_dict()
-    }
-    if set(dense) != set(state) - packed_keys:
-        raise ValueError(
-            f"Checkpoint does not match native model: {sorted(set(dense) ^ (set(state) - packed_keys))[:8]}"
-        )
-    dit.load_state_dict({**state, **dense}, assign=True)
-    dit.requires_grad_(False).eval()
-    if any(t.is_meta for t in [*dit.parameters(), *dit.buffers()]):
-        raise ValueError("Uninitialized tensors in native model")
+    _assign_weights(dit, layers, dense)
     logger.info(
         "Quant ROCm loaded %d packed projections into %s (%s)",
         len(layers),
