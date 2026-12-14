@@ -3,10 +3,8 @@
 import argparse
 import importlib.metadata
 import json
-import os
 import statistics
 import time
-from unittest.mock import patch
 
 import torch
 from torch.nn import functional as F
@@ -81,9 +79,9 @@ def main():
     for flag, name in [("0", "triton"), ("1", "gfx11")]:
         if flag == "1" and not arch.startswith("gfx11"):
             continue
-        with patch.dict(os.environ, NUNCHAKU_NATIVE_GEMM=flag):
+        with w4a4.override("off" if flag == "0" else "force"):
             measure(name, lambda: layer(x[None])[0], ref, args.runs)
-            print(w4a4.status(), flush=True)
+            print(w4a4.dispatch_status(), flush=True)
     try:
         import comfy_kitchen as ck
 

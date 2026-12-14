@@ -1202,6 +1202,7 @@ def gemm_w4a4(
             N,
             K,
         )
+        _native_w4a4.record_launch(act.device.index, "triton_int4_to_int8")
         return out
 
     # the K loop steps exactly one scale group at a time, so a group is never
@@ -1292,6 +1293,7 @@ def gemm_w4a4(
             GROUP_K=group_size,
         )
 
+    _native_w4a4.record_launch(act.device.index, "triton_fp4_emulated" if fp4 else "triton_int4_to_int8")
     if want_qk and not fuse_qk:
         _apply_rmsnorm_rope_qk(out2d, norm_q, norm_k, rotary_emb)
 

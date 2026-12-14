@@ -44,6 +44,11 @@ class Diagnostics:
     CATEGORY = "Quant ROCm/Diagnostics"
     DESCRIPTION = "Read local checkpoint headers, device memory and the live Nunchaku kernel status."
 
+    @classmethod
+    def IS_CHANGED(cls, model_name):
+        # Device memory and process-wide submission counts can change between prompts.
+        return float("nan")
+
     def inspect(self, model_name):
         path = folder_paths.get_full_path_or_raise("diffusion_models", model_name)
         info = dict(file=model_name, torch=str(torch.__version__), hip=torch.version.hip,
@@ -59,6 +64,7 @@ class Diagnostics:
                             allocated_bytes=torch.cuda.memory_allocated(device),
                             reserved_bytes=torch.cuda.memory_reserved(device))
         mod = sys.modules.get("nunchaku.ops.triton.native.w4a4")
-        info["native_kernel"] = mod.status() if mod and mod.status() else "No native initialization observed"
+        info["process_kernels"] = mod.dispatch_status() if mod else "No W4A4 dispatch observed"
+        info["memory_scope"] = "Device memory at inspection time. Kernel counts cover this process, across files."
         text = json.dumps(info, indent=2)
         return {"ui": {"text": [text]}, "result": (text,)}

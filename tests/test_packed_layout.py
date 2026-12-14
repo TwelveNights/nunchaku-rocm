@@ -13,3 +13,19 @@ def test_direct_packed_conversion(n, k):
     assert result.dtype == torch.uint8 and result.is_contiguous()
     assert torch.equal(result & 15, values[:, ::2])
     assert torch.equal(result >> 4, values[:, 1::2])
+
+
+def test_scoped_kernel_override(monkeypatch):
+    import pytest
+
+    from nunchaku.ops.triton.native import w4a4
+
+    monkeypatch.setenv("NUNCHAKU_NATIVE_GEMM", "0")
+    with pytest.raises(InterruptedError):
+        with w4a4.override("force"):
+            assert w4a4.mode() == "force"
+            with w4a4.override("auto"):
+                assert w4a4.mode() == "auto"
+            assert w4a4.mode() == "force"
+            raise InterruptedError
+    assert w4a4.dispatch_status()["policy"] == "off"

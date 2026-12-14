@@ -22,6 +22,8 @@ error later, disables the native path on that device for the rest of the
 process with a single warning.
 """
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 import ctypes
 import os
 import threading
@@ -36,6 +38,8 @@ __all__ = [
     "GQ_TILES",
     "QK_TILES",
     "TILES",
+    "dispatch_status",
+    "override",
     "gemm",
     "gemm_gelu_quant",
     "gemm_qk",
@@ -124,8 +128,38 @@ class _GQArgs(ctypes.Structure):
     )
 
 
+_override = ContextVar("quant_rocm_native_gemm", default=None)
+_counts = {}
+_last_fallback = {}
+
+
+@contextmanager
+def override(policy):
+    """Override dispatch for this task, including nested calls. Leave process settings intact."""
+    if policy not in ("off", "auto", "force"):
+        raise ValueError("Expected off, auto or force")
+    token = _override.set(policy)
+    try:
+        yield
+    finally:
+        _override.reset(token)
+
+
+def record_launch(device, backend):
+    # Count successful submissions only, without copying tensors or synchronizing the device.
+    key = device, backend
+    _counts[key] = _counts.get(key, 0) + 1
+
+
+def dispatch_status():
+    return dict(policy=mode(), native=status(), last_native_bypass=_last_fallback.copy(),
+                submissions={f"{device}/{kind}": count for (device, kind), count in _counts.copy().items()})
+
+
 def mode() -> str:
     """``"off"``, ``"auto"`` or ``"force"``, from ``NUNCHAKU_NATIVE_GEMM`` (read on every call)."""
+    if _override.get() is not None:
+        return _override.get()
     v = os.environ.get("NUNCHAKU_NATIVE_GEMM", "").strip().lower()
     if v in ("0", "off", "false", "no"):
         return "off"
@@ -814,6 +848,8 @@ def _reset() -> None:
     """Forget loaded kernels and failures (tests)."""
     with _lock:
         _state.clear()
+        _counts.clear()
+        _last_fallback.clear()
 
 
 def gemm(act, wgt, out, ascales, wscales, bias=None, lora_act=None, lora_up=None, act_unsigned=False, tile=None):
@@ -944,18 +980,25 @@ def _rot2d(rotary_emb, out):
 def _try(act, reason, run) -> bool:
     """Shared dispatch policy of the try_* functions: ``reason()`` gates, ``run(kernels)`` launches."""
     m = mode()
-    if m == "off" or act.device.type != "cuda":
+    if act.device.type != "cuda":
         return False
     device = _device(act)
-    if m == "auto" and not device_arch(device).startswith("gfx11"):
+    if m == "off":
+        _last_fallback[device] = "disabled by policy"
         return False
-    if reason() is not None:
+    if m == "auto" and not device_arch(device).startswith("gfx11"):
+        _last_fallback[device] = "gfx11 WMMA unavailable on " + device_arch(device)
+        return False
+    why = reason()
+    if why is not None:
+        _last_fallback[device] = why
         return False
     k = _kernels(device, force=m == "force")
     if k is None:
         return False
     try:
         run(k)
+        record_launch(device, "gfx11_int4_wmma")
     except Exception as e:  # noqa: BLE001
         if m == "force":
             raise
