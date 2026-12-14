@@ -4,3 +4,10 @@ recursive-include nunchaku *.hip *.h
 
 include LICENCE.txt
 include NOTICE
+include CHANGELOG.md
+include README_upstream.md
+include comfyui/README.md
+recursive-include comfyui/scripts *.py
+recursive-include comfyui/custom_nodes/nunchaku_rocm *.py
+recursive-include comfyui/workflows *.json
+recursive-include docs/quant-rocm *.json *.md *.jpg

@@ -64,3 +64,12 @@ commit history for the itemized list of what was removed and why.
 
 README.md was rewritten for this project; the upstream README is kept
 unmodified (apart from a note at the top) as README_upstream.md.
+
+Quant ROCm 2.0 adds offline calibration and portable INT4 packing, additional
+ComfyUI adapters and templates, offloading, diagnostics and tests. The file
+layout and comparison tools reference Comfy-Org/comfy-quants (GPL-3.0),
+Comfy-Org/comfy-kitchen (Apache-2.0), AMD Quark and DeepCompressor. These
+tools and their weights are separate distributions. The UI and API examples
+use node interfaces and sampling settings from ComfyUI and model cards.
+ComfyUI and Diffusers remain external dependencies. Original model terms
+continue to apply to derived weights.
