@@ -35,6 +35,7 @@ ap.add_argument("--comfy", required=True)
 ap.add_argument("--kind", choices=["flux1", "flux2", "qwen-image", "z-image", "sdxl"], required=True)
 ap.add_argument("--nunchaku", required=True)
 ap.add_argument("--ref")
+ap.add_argument("--execution", choices=["w4a4", "w4a16"], help="Native Quant ROCm checkpoint mode")
 ap.add_argument("--repo", required=True)
 ap.add_argument("--vae", help="ComfyUI VAE file (FLUX kinds)")
 ap.add_argument("--steps", type=int, help="end-to-end sampling steps (default: 4 for FLUX, see KINDS otherwise)")
@@ -193,7 +194,14 @@ if args.vae is None:
     ap.error("--vae is required for the FLUX kinds")
 args.steps = args.steps or 4
 
-ours = load_model(args.nunchaku)
+if args.execution:
+    if args.kind != "flux2":
+        ap.error("Native checkpoint comparison currently uses FLUX.2")
+    from nunchaku_rocm.native import load_native
+
+    ours = load_native(args.nunchaku, args.execution, dt)
+else:
+    ours = load_model(args.nunchaku, cpu_offload=args.cpu_offload)
 if args.kind == "flux2":
     from diffusers import Flux2KleinPipeline, Flux2Transformer2DModel
 

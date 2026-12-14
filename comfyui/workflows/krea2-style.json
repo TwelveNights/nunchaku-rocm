@@ -127,7 +127,7 @@
         0
       ],
       "lora_name": "krea2_style_reference.safetensors",
-      "strength": 1.0
+      "strength_model": 1.0
     }
   },
   "13": {
