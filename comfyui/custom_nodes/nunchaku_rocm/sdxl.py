@@ -26,7 +26,7 @@ def _aug_embed_from_y(self, emb, encoder_hidden_states, added_cond_kwargs):
     return self.add_embedding(added_cond_kwargs["comfy_y"].to(emb.dtype))
 
 
-def control_kwargs(unet, control):
+def control_kwargs(unet, control, dtype=None):
     if not control:
         return {}
     if any(x is not None for x in control.get("input", ())):
@@ -39,8 +39,17 @@ def control_kwargs(unet, control):
     if len(skips) != count or len(middle) > 1:
         raise ValueError(f"SDXL ControlNet expects {count} skip residuals and at most one middle residual")
     # ComfyUI pops from the end during upsampling. Diffusers adds them to the skip list before popping.
-    return dict(down_block_additional_residuals=tuple(0 if t is None else t for t in skips),
-                mid_block_additional_residual=middle[0] if middle and middle[0] is not None else 0)
+    def residual(t):
+        if t is None:
+            return 0
+        # Native ControlNet may emit FP16 or FP32. Mixed precision addition promotes
+        # BF16 skip features to FP32, breaking the next Diffusers GroupNorm.
+        return t.to(dtype=dtype) if dtype is not None else t
+
+    return dict(
+        down_block_additional_residuals=tuple(residual(t) for t in skips),
+        mid_block_additional_residual=residual(middle[0]) if middle else 0,
+    )
 
 
 class NunchakuSDXLAdapter(LoraMixin, UNetModel):
@@ -86,5 +95,5 @@ class NunchakuSDXLAdapter(LoraMixin, UNetModel):
             encoder_hidden_states=context.to(self.dtype),
             added_cond_kwargs={"comfy_y": y},
             return_dict=False,
-            **control_kwargs(self.unet, control),
+            **control_kwargs(self.unet, control, self.dtype),
         )[0]

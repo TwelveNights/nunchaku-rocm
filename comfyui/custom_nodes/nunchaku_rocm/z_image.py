@@ -11,16 +11,93 @@ between the two and runs the Nunchaku model (``NunchakuZImageTransformer2DModel`
 fused SwiGLU GEMMs, Triton flash attention).
 """
 
-import logging
+from contextlib import contextmanager
 
 import comfy.ldm.common_dit
+import comfy.model_management as mm
 import torch
 from comfy.ldm.lumina.model import NextDiT
 from torch import nn
 
 from .lora import LoraMixin
 
-logger = logging.getLogger(__name__)
+
+@contextmanager
+def _control_hooks(transformer, x, options):
+    """Expose image slices to ComfyUI's ZImageControlPatch, in Diffusers sequence order."""
+    patches = options.get("patches", {})
+    if options.get("patches_replace", {}).get("dit") or set(patches) - {
+        "noise_refiner",
+        "double_block",
+    }:
+        raise ValueError(
+            "Z-Image packed layers support native Fun ControlNet patches only"
+        )
+    if not patches:
+        yield
+        return
+    controls = tuple(patches.get("noise_refiner", ()))
+    if (
+        not controls
+        or tuple(patches.get("double_block", ())) != controls
+        or any(type(p).__name__ != "ZImageControlPatch" for p in controls)
+    ):
+        raise ValueError("Use Apply Fun ControlNet with a Z-Image model patch")
+    handles = []
+    state = {}
+
+    def hook(stage, index):
+        def apply(layer, inputs, output):
+            mm.throw_exception_if_processing_interrupted()
+            if index == 0:
+                if stage == "noise_refiner":
+                    # Includes learned image padding. ZImage_Control does not consume caption features.
+                    count = inputs[0].shape[1]
+                    state["count"] = count
+                    phase = inputs[2][:, :count]
+                    c, s = phase.real, phase.imag
+                    state["pe"] = (
+                        torch.stack((c, -s, s, c), -1)
+                        .unflatten(-1, (2, 2))
+                        .unsqueeze(2)
+                    )
+                state["input"] = inputs[0][:, : state["count"]]
+            count = state["count"]
+            image = output[:, :count]
+            for patch in controls:
+                args = dict(
+                    x=x,
+                    img=image,
+                    img_input=state["input"],
+                    txt=output[:, count:],
+                    pe=state["pe"],
+                    vec=inputs[3],
+                    block_index=index,
+                    transformer_options={**options, "block_index": index},
+                )
+                if stage == "noise_refiner":
+                    args["block_type"] = stage
+                result = patch(args)
+                if "img" in result:
+                    image.copy_(result["img"])
+            return output
+
+        return apply
+
+    try:
+        for stage, layers in (
+            ("noise_refiner", transformer.noise_refiner),
+            ("double_block", transformer.layers),
+        ):
+            for index, layer in enumerate(layers):
+                handles.append(layer.register_forward_hook(hook(stage, index)))
+        yield
+    finally:
+        for handle in handles:
+            handle.remove()
+        for patch in controls:
+            patch.temp_data = None
+        state.clear()
 
 
 class NunchakuZImageAdapter(LoraMixin, NextDiT):
@@ -45,13 +122,7 @@ class NunchakuZImageAdapter(LoraMixin, NextDiT):
         self.in_channels = config.get("in_channels", 16)
         self.out_channels = self.in_channels
         self.transformer = transformer
-        self._warned = set()
         self._init_loras()
-
-    def _warn_once(self, key: str, msg: str) -> None:
-        if key not in self._warned:
-            self._warned.add(key)
-            logger.warning(msg)
 
     def _forward(
         self,
@@ -69,27 +140,37 @@ class NunchakuZImageAdapter(LoraMixin, NextDiT):
         control=None,
         **kwargs,
     ):
-        if ref_latents or ref_contexts or siglip_feats or ref_frames or direct_context is not None:
-            raise NotImplementedError("Z-Image omni / reference inputs are not supported by Nunchaku models")
-        if control is not None:
-            raise NotImplementedError("Nunchaku Z-Image models do not support ControlNet in ComfyUI yet")
-        if x.ndim != 4:
-            raise NotImplementedError("Nunchaku Z-Image: only image latents (B, C, H, W) are supported")
-        if transformer_options.get("patches") or transformer_options.get("patches_replace", {}).get("dit"):
-            self._warn_once(
-                "patches", "Nunchaku: transformer patches (e.g. from model-patching nodes) are ignored by this model"
+        if (
+            ref_latents
+            or ref_contexts
+            or siglip_feats
+            or ref_frames
+            or direct_context is not None
+        ):
+            raise NotImplementedError(
+                "Z-Image omni / reference inputs are not supported by Nunchaku models"
             )
-
+        if control:
+            raise NotImplementedError(
+                "Use Load Model Patch and Apply Fun ControlNet for Z-Image"
+            )
+        if x.ndim != 4:
+            raise NotImplementedError(
+                "Nunchaku Z-Image: only image latents (B, C, H, W) are supported"
+            )
         self._sync_loras(transformer_options)
 
         h, w = x.shape[-2:]
-        x = comfy.ldm.common_dit.pad_to_patch_size(x, (self.patch_size, self.patch_size))
+        x = comfy.ldm.common_dit.pad_to_patch_size(
+            x, (self.patch_size, self.patch_size)
+        )
         # ComfyUI's NextDiT runs the full (possibly padded) context and ignores num_tokens / attention_mask; so do we
-        out = self._run_transformer(
-            [xi.unsqueeze(1) for xi in x.to(self.dtype)],
-            1.0 - timesteps.float(),
-            list(context.to(self.dtype).unbind(0)),
-            return_dict=False,
-        )[0]
+        with _control_hooks(self.transformer, x, transformer_options):
+            out = self._run_transformer(
+                [xi.unsqueeze(1) for xi in x.to(self.dtype)],
+                1.0 - timesteps.float(),
+                list(context.to(self.dtype).unbind(0)),
+                return_dict=False,
+            )[0]
         out = torch.stack([o.squeeze(1) for o in out])[..., :h, :w]
         return -out

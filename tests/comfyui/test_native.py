@@ -49,3 +49,42 @@ def test_sdxl_control_order(pack):
     result = control_kwargs(model, residuals)
     assert result == dict(down_block_additional_residuals=(1, 0, 2), mid_block_additional_residual=3)
     assert residuals["output"] == [1, None, 2]
+    x = torch.randn(1, 2, 3, 3, dtype=torch.float16)
+    tensors = control_kwargs(model, dict(output=[x, None, x], middle=[x.float()]), torch.bfloat16)
+    assert tensors["mid_block_additional_residual"].dtype == torch.bfloat16
+    assert tensors["down_block_additional_residuals"][0].dtype == torch.bfloat16
+    assert x.dtype == torch.float16
+
+
+def test_z_control_and_interrupted_cleanup(pack):
+    import pytest
+    from manager_pack.z_image import _control_hooks
+
+    class Block(torch.nn.Module):
+        def forward(self, x, mask, phase, vec):
+            return x.clone()
+
+    class ZImageControlPatch:
+        def __call__(self, args):
+            self.temp_data = args["img"]
+            assert args["pe"].shape == (1, 4, 1, 8, 2, 2)
+            torch.testing.assert_close(args["pe"][0, 0, 0, 0], torch.eye(2))
+            args.pop("img").add_(2)
+            return {}
+
+    model = torch.nn.Module()
+    model.noise_refiner, model.layers = [Block()], [Block()]
+    patch = ZImageControlPatch()
+    options = dict(patches=dict(noise_refiner=[patch], double_block=[patch]))
+    image = torch.ones(1, 4, 8)
+    phases = torch.ones(1, 4, 8, dtype=torch.complex64)
+    with pytest.raises(InterruptedError):
+        with _control_hooks(model, image, options):
+            out = model.noise_refiner[0](image, None, phases, None)
+            joint = torch.cat([out, image], dim=1)
+            out = model.layers[0](joint, None, phases, None)
+            torch.testing.assert_close(out[:, :4], image + 4)
+            torch.testing.assert_close(out[:, 4:], image)
+            raise InterruptedError
+    assert patch.temp_data is None
+    assert not model.layers[0]._forward_hooks and not model.noise_refiner[0]._forward_hooks
