@@ -1,4 +1,5 @@
 """Optional measurement node for an isolated benchmark installation only. Copy into custom_nodes/."""
+
 import json
 import time
 
@@ -25,9 +26,19 @@ async def measure_prompt(self, *args, **kwargs):
     torch.cuda.reset_peak_memory_stats()
     start = time.perf_counter()
     result = await _run(self, *args, **kwargs)
-    print("QUANT_METRICS", json.dumps(dict(wall=time.perf_counter()-start, stages=_stages,
-        allocated=torch.cuda.max_memory_allocated(), reserved=torch.cuda.max_memory_reserved(),
-        rss=psutil.Process().memory_info().rss)), flush=True)
+    print(
+        "QUANT_METRICS",
+        json.dumps(
+            dict(
+                wall=time.perf_counter() - start,
+                stages=_stages,
+                allocated=torch.cuda.max_memory_allocated(),
+                reserved=torch.cuda.max_memory_reserved(),
+                rss=psutil.Process().memory_info().rss,
+            )
+        ),
+        flush=True,
+    )
     return result
 
 
