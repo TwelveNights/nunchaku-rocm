@@ -53,6 +53,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--shape", type=int, nargs=4, default=(4096, 3072, 3072, 32), metavar=("M", "N", "K", "R"))
     parser.add_argument("--runs", type=int, default=7)
+    parser.add_argument("--optional", action="store_true", help="Try locally installed ROCm SageAttention and AITER")
     args = parser.parse_args()
     m, n, k, r = args.shape
     props = torch.cuda.get_device_properties(0)
@@ -104,10 +105,46 @@ def main():
         wt = weight.to(dt)
         inputs = x.to(dt)
         measure(str(dt), lambda: F.linear(inputs, wt), x.float() @ weight.T, args.runs)
+    # Measure components separately. Times do not add up to the fused pipeline latency.
+    low = x @ layer.proj_down
+    measure("rank-up", lambda: low @ layer.proj_up.T, low.float() @ layer.proj_up.float().T, args.runs)
+
+    def norm():
+        return F.rms_norm(x, (k,), eps=1e-6)
+
+    measure("rmsnorm", norm, F.rms_norm(x.float(), (k,), eps=1e-6), args.runs)
+    plane = rand(1, 128, 64, 64)
+    filt = rand(128, 128, 3, 3)
+    measure(
+        "conv2d", lambda: F.conv2d(plane, filt, padding=1), F.conv2d(plane.float(), filt.float(), padding=1), args.runs
+    )
     q, key, v = [rand(1, 8, min(m, 4096), 128) for _ in range(3)]
     truth = F.scaled_dot_product_attention(q, key, v).float()
     measure("torch-sdpa", lambda: F.scaled_dot_product_attention(q, key, v), truth, args.runs)
     measure("triton-attention", lambda: scaled_dot_product_attention(q, key, v), truth, args.runs)
+
+    phase = rand(q.shape[2], 64).float()
+    cos, sin = phase.cos(), phase.sin()
+
+    def rotate(value):
+        a, b = value.chunk(2, -1)
+        return torch.cat((a * cos - b * sin, b * cos + a * sin), -1).to(value.dtype)
+
+    measure("rope", lambda: rotate(q), rotate(q.float()), args.runs)
+    if args.optional:
+        try:
+            from sageattention import sageattn
+
+            measure("sage", lambda: sageattn(q, key, v, tensor_layout="HND", is_causal=False), truth, args.runs)
+        except Exception as exc:
+            print("SageAttention failed:", repr(exc))
+        try:
+            from aiter import flash_attn_func
+
+            seq = [t.transpose(1, 2).contiguous() for t in (q, key, v)]
+            measure("aiter", lambda: flash_attn_func(*seq).transpose(1, 2), truth, args.runs)
+        except Exception as exc:
+            print("AITER failed:", repr(exc))
 
 
 if __name__ == "__main__":
