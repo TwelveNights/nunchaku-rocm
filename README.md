@@ -1,13 +1,13 @@
 # Quant ROCm – AMD Quantization & Acceleration
 
-**nunchaku-rocm 2.0.0 · local release candidate**
+**[nunchaku-rocm 2.0.0](https://pypi.org/project/nunchaku-rocm/2.0.0/)**
 Run low-bit image generation and editing on AMD Radeon and Instinct. Create calibrated INT4 checkpoints offline on Linux ROCm. The Python distribution remains `nunchaku-rocm` and the Python import remains `nunchaku`.
 
-**ComfyUI users** can start with the [Quant ROCm node pack](https://github.com/TwelveNights/ComfyUI-nunchaku-rocm), formerly Nunchaku (ROCm). Update the original installation in place. For a local build follow [installation and testing](comfyui/README.md). Install one copy.
+**ComfyUI users** can start with the [Quant ROCm node pack](https://github.com/TwelveNights/ComfyUI-nunchaku-rocm), formerly Nunchaku (ROCm). Update the original installation in place. For a local build follow [installation and testing](https://github.com/TwelveNights/nunchaku-rocm/blob/v2.0.0/comfyui/README.md). Install one copy.
 
-[Models and hardware](docs/quant-rocm/status.md) · [Create INT4](docs/quant-rocm/calibration.md) · [Benchmarks and visual comparisons](docs/quant-rocm/benchmarks.md) · [Changes](CHANGELOG.md)
+[Models and hardware](https://github.com/TwelveNights/nunchaku-rocm/blob/v2.0.0/docs/quant-rocm/status.md) · [Create INT4](https://github.com/TwelveNights/nunchaku-rocm/blob/v2.0.0/docs/quant-rocm/calibration.md) · [Benchmarks and visual comparisons](https://github.com/TwelveNights/nunchaku-rocm/blob/v2.0.0/docs/quant-rocm/benchmarks.md) · [Changes](https://github.com/TwelveNights/nunchaku-rocm/blob/v2.0.0/CHANGELOG.md)
 
-![Klein 4B results on Instinct, with BF16 and two calibrated INT4 execution modes](docs/quant-rocm/klein.jpg)
+![Klein 4B results on Instinct, with BF16 and two calibrated INT4 execution modes](https://raw.githubusercontent.com/TwelveNights/nunchaku-rocm/v2.0.0/docs/quant-rocm/klein.jpg)
 
 The same 4B BF16 model went from 7.75 GB to a 2.44 GB rank-32 INT4 file. The measured MI300X example used less peak device memory and ran slower than BF16. The sign, fur and background can change. Check your own prompts before choosing a format.
 
@@ -18,6 +18,18 @@ Start from a working AMD PyTorch, torchvision and Triton environment. Python 3.1
 ```sh
 python -c "import torch, torchvision, triton; print(torch.__version__, torch.version.hip, triton.__version__); print(torch.cuda.get_device_properties(0))"
 ```
+
+For Diffusers, install into the prepared ROCm environment. Check the dry run first. If pip proposes replacing GPU packages, use the constraints procedure below.
+
+```sh
+python -m pip install --dry-run nunchaku-rocm==2.0.0
+python -m pip install nunchaku-rocm==2.0.0
+python -m pip check
+```
+
+For ComfyUI, use the [paired release files](https://github.com/TwelveNights/ComfyUI-nunchaku-rocm/releases/tag/v2.0.0) or build from both repositories as shown below.
+
+### Build from source
 
 From this checkout with the standalone pack alongside it, create an audited local source archive, Python wheel and node ZIP. The output directory must be empty. The standalone preflight helper can produce constraints protecting the existing GPU stack.
 
@@ -60,7 +72,7 @@ image = pipe(
 image.save("klein-int4.png")
 ```
 
-The package also provides `NunchakuFluxTransformer2DModelV2`, `NunchakuQwenImageTransformer2DModel`, `NunchakuZImageTransformer2DModel` and the SDXL UNet. See [Diffusers examples](examples/v1/). The newer FLUX.3, Qwen 2.1 and local exports in this release use **native ComfyUI** models. The legacy Diffusers offload API remains available.
+The package also provides `NunchakuFluxTransformer2DModelV2`, `NunchakuQwenImageTransformer2DModel`, `NunchakuZImageTransformer2DModel` and the SDXL UNet. See [Diffusers examples](https://github.com/TwelveNights/nunchaku-rocm/tree/v2.0.0/examples/v1/). The newer FLUX.3, Qwen 2.1 and local exports in this release use **native ComfyUI** models. The legacy Diffusers offload API remains available.
 
 For [LTX-2.3 Lite](https://huggingface.co/lite-infer/LTX-2.3-Distilled-v1.1-Diffusers-nunchaku-lite-int4), load in a dedicated process with the appropriate video dependencies. The temporary registration selects local kernels for Lite layers. Existing callers can still use `nunchaku.diffusers_lite.enable()` for the process lifetime.
 
@@ -82,8 +94,8 @@ The backend converts standard Nunchaku register packing to natural layout when l
 
 - Use `NUNCHAKU_NATIVE_GEMM=0` to isolate Triton, `auto` for normal operation or `1` for a forced diagnostic on compatible gfx11. Inspect actual submissions and fallback reasons with the ComfyUI diagnostic node or `nunchaku.ops.triton.native.w4a4.dispatch_status()`.
 - `NUNCHAKU_ATTENTION=auto` uses Triton for eligible unmasked inputs. Compare `sdpa`, `triton` and optional `sage` in separate processes. Masks and incompatible shapes go through PyTorch. Other ComfyUI models have their own dispatch.
-- First use can compile or tune kernels. Reuse `TRITON_CACHE_DIR` and `NUNCHAKU_CACHE_DIR` within compatible installations. See [kernel details](nunchaku/ops/triton/README.md). Keep overrides local to the launching shell.
+- First use can compile or tune kernels. Reuse `TRITON_CACHE_DIR` and `NUNCHAKU_CACHE_DIR` within compatible installations. See [kernel details](https://github.com/TwelveNights/nunchaku-rocm/blob/v2.0.0/nunchaku/ops/triton/README.md). Keep overrides local to the launching shell.
 
 ## Credits and license
 
-Independent AMD derivative of [Nunchaku](https://github.com/nunchaku-ai/nunchaku) by MIT HAN Lab and collaborators, based on [SVDQuant](https://arxiv.org/abs/2411.05007). See [Apache 2.0](LICENCE.txt), [NOTICE](NOTICE) and the preserved [upstream README](README_upstream.md). Third-party applications, optional optimizers and models carry separate licenses. These artifacts contain no model weights.
+Independent AMD derivative of [Nunchaku](https://github.com/nunchaku-ai/nunchaku) by MIT HAN Lab and collaborators, based on [SVDQuant](https://arxiv.org/abs/2411.05007). See [Apache 2.0](https://github.com/TwelveNights/nunchaku-rocm/blob/v2.0.0/LICENCE.txt), [NOTICE](https://github.com/TwelveNights/nunchaku-rocm/blob/v2.0.0/NOTICE) and the preserved [upstream README](https://github.com/TwelveNights/nunchaku-rocm/blob/v2.0.0/README_upstream.md). Third-party applications, optional optimizers and models carry separate licenses. These artifacts contain no model weights.

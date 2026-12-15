@@ -218,3 +218,7 @@ dev/
 metrics.json
 *use_count.txt
 *use_record.txt
+
+# Local publishing credentials
+.secret
+.secrets
