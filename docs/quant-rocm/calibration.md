@@ -30,11 +30,11 @@ On ROCm, PyTorch spells the accelerator `cuda`. Check `torch.version.hip` before
 
 Use an original FP16 safetensors checkpoint with native `model.diffusion_model.` names and standard epsilon prediction. The recipes below use the same standalone `clip_l.safetensors`, `clip_g.safetensors` and `sdxl_vae.safetensors` on both runs. The checkpoint's embedded encoders and VAE are outside the comparison. Save the chosen original in the diffusion model directory for this UNETLoader procedure, or expose its directory through extra model paths. Keep the original intact. Check [pinned inputs and SHA-256](sdxl-inputs.json) and the upstream terms.
 
-| Original | Workflow name | Sampler, schedule, steps and CFG |
-| --- | --- | --- |
-| [RealVisXL V5.0 Lightning FP16](https://huggingface.co/SG161222/RealVisXL_V5.0_Lightning) | `sdxl-realvisxl-lightning-amd` | DPM++ SDE, Karras, 5, 1.5 |
-| [Juggernaut XL v9 RunDiffusion Photo v2](https://huggingface.co/RunDiffusion/Juggernaut-XL-v9) | `sdxl-juggernaut-xl-amd` | DPM++ 2M, Karras, 30, 5 |
-| [Animagine XL 3.1](https://huggingface.co/cagliostrolab/animagine-xl-3.1) | `sdxl-animagine-xl-amd` | Euler ancestral, normal, 25, 6 |
+| Original                                                                                       | Workflow name                  | Sampler, schedule, steps and CFG |
+| ---------------------------------------------------------------------------------------------- | ------------------------------ | -------------------------------- |
+| [RealVisXL V5.0 Lightning FP16](https://huggingface.co/SG161222/RealVisXL_V5.0_Lightning)      | `sdxl-realvisxl-lightning-amd` | DPM++ SDE, Karras, 5, 1.5        |
+| [Juggernaut XL v9 RunDiffusion Photo v2](https://huggingface.co/RunDiffusion/Juggernaut-XL-v9) | `sdxl-juggernaut-xl-amd`       | DPM++ 2M, Karras, 30, 5          |
+| [Animagine XL 3.1](https://huggingface.co/cagliostrolab/animagine-xl-3.1)                      | `sdxl-animagine-xl-amd`        | Euler ancestral, normal, 25, 6   |
 
 Set `C`, `D` and `HF_HUB_OFFLINE` as in the Klein recipe. Select a row by workflow name. This example checks the full input digest before capture. It uses a separate stats path, output file and ComfyUI process for each model.
 
@@ -56,9 +56,9 @@ python comfyui/scripts/check_outputs.py "$WF.images/source-run1.png" "$WF/$WF-ru
 
 ## Bounds and recovery
 
-* The capture stores per-channel sums over at most 1,024 tokens per layer call. The count is a denoiser-call limit, which can differ from sampler steps under guidance. Reduce `--calls` for shorter graphs. Capture needs room for the original model. Use a fresh stats path on retry.
-* Export memory maps the original checkpoint and completed shards. It processes one matrix at a time. The optional rank correction uses a full FP32 matrix temporarily. Reduce `--rows` for the clipping search or set `--rank 0` for the weight-only reference. Reserve disk for shards and the finished file, plus the original. `--device cpu` runs the reference optimizer. Repeat `--exclude REGEX` to keep selected tensors dense. Unobserved weights, bias and other model tensors are copied.
-* After an interrupted export rerun the same command. A sibling `.work` directory is keyed by hashes and recipe. Each stage is checksum-verified and incomplete stages are rebuilt. Keep one writer per destination. The final file is checked and renamed from `.part` within the destination directory. An existing output is refused. Compare the digest from `inspect` to the adjacent `.safetensors.json` report before removing the work directory. Check the original weights independently. A checksum cannot grant rights to use or redistribute a model.
+- The capture stores per-channel sums over at most 1,024 tokens per layer call. The count is a denoiser-call limit, which can differ from sampler steps under guidance. Reduce `--calls` for shorter graphs. Capture needs room for the original model. Use a fresh stats path on retry.
+- Export memory maps the original checkpoint and completed shards. It processes one matrix at a time. The optional rank correction uses a full FP32 matrix temporarily. Reduce `--rows` for the clipping search or set `--rank 0` for the weight-only reference. Reserve disk for shards and the finished file, plus the original. `--device cpu` runs the reference optimizer. Repeat `--exclude REGEX` to keep selected tensors dense. Unobserved weights, bias and other model tensors are copied.
+- After an interrupted export rerun the same command. A sibling `.work` directory is keyed by hashes and recipe. Each stage is checksum-verified and incomplete stages are rebuilt. Keep one writer per destination. The final file is checked and renamed from `.part` within the destination directory. An existing output is refused. Compare the digest from `inspect` to the adjacent `.safetensors.json` report before removing the work directory. Check the original weights independently. A checksum cannot grant rights to use or redistribute a model.
 
 ## How the file runs
 
@@ -70,9 +70,9 @@ For a projection with N outputs and K inputs, pack the even signed code into the
 (x / smooth_factor) @ dequant(qweight, wscales).T + (x @ proj_down) @ proj_up.T + bias
 ```
 
-* **auto** for a local export selects W4A16. It reconstructs one layer at a time and multiplies in the input floating-point dtype. Even group sizes must divide K.
-* **w4a4** in the supplied graph quantizes activations and uses the existing SVDQuant kernels. K and N must be multiples of 128, group 64, rank a positive multiple of 16. The correction uses raw activations. Eligible gfx11 layers run INT4 WMMA. Triton unpacks into INT8 for the dot product on gfx942.
-* Standard Nunchaku checkpoints have a different MMA permutation. The existing loader handles these, including mixed AWQ layers. Lite checkpoints require their own architecture and metadata. No FP4, GPTQ, TensorWise, ConvRot, GGUF, ONNX or TorchAO file can be made compatible by relabeling. Requantizing a reconstructed weight is lossy.
+- **auto** for a local export selects W4A16. It reconstructs one layer at a time and multiplies in the input floating-point dtype. Even group sizes must divide K.
+- **w4a4** in the supplied graph quantizes activations and uses the existing SVDQuant kernels. K and N must be multiples of 128, group 64, rank a positive multiple of 16. The correction uses raw activations. Eligible gfx11 layers run INT4 WMMA. Triton unpacks into INT8 for the dot product on gfx942.
+- Standard Nunchaku checkpoints have a different MMA permutation. The existing loader handles these, including mixed AWQ layers. Lite checkpoints require their own architecture and metadata. No FP4, GPTQ, TensorWise, ConvRot, GGUF, ONNX or TorchAO file can be made compatible by relabeling. Requantizing a reconstructed weight is lossy.
 
 ## Reproduce the numerical checks
 
@@ -96,12 +96,12 @@ The [measurements](benchmarks.md) include the original and exported SHA-256, tim
 
 Run each comparison in a separate disposable environment. Keep the host ROCm stack pinned. Each test uses a 512 × 512 BF16 matrix, rank 32, seed 42, four 128-token batches for calibration and a fifth for error measurement. Values below are relative L2 against the held-out BF16 projection on CPU.
 
-| Implementation | Error | Interpretation |
-| --- | ---: | --- |
-| Quant ROCm W4A16 | 0.08947 | Calibrated group-64 residual and rank correction |
+| Implementation       |   Error | Interpretation                                                                      |
+| -------------------- | ------: | ----------------------------------------------------------------------------------- |
+| Quant ROCm W4A16     | 0.08947 | Calibrated group-64 residual and rank correction                                    |
 | AMD Quark 0.14 W4A16 | 0.09222 | SVDQuantProcessor and ModelQuantizer with the correction excluded from quantization |
-| AMD Quark 0.14 W4A4 | 0.12948 | Quantize/dequantize reference |
-| Comfy Quants | 0.09765 | Upstream calibrated reference with the tile export's scale precision |
+| AMD Quark 0.14 W4A4  | 0.12948 | Quantize/dequantize reference                                                       |
+| Comfy Quants         | 0.09765 | Upstream calibrated reference with the tile export's scale precision                |
 
 ```sh
 python comfyui/scripts/compare_quark.py --device cpu

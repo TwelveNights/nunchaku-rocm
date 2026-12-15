@@ -22,7 +22,6 @@ from .diffusers_converter import to_diffusers
 from .packer import NunchakuWeightPacker
 from .utils import is_nunchaku_format, pad
 
-
 logger = logging.getLogger(__name__)
 
 

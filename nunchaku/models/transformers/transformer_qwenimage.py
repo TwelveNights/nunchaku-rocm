@@ -228,8 +228,9 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
     def _gated_update(x, update, gate, split):
         if split is None:
             return x + gate * update
-        return torch.cat((x[:, :split] + gate[0] * update[:, :split],
-                          x[:, split:] + gate[1] * update[:, split:]), dim=1)
+        return torch.cat(
+            (x[:, :split] + gate[0] * update[:, :split], x[:, split:] + gate[1] * update[:, split:]), dim=1
+        )
 
     def forward(
         self,
@@ -266,7 +267,7 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
         """
         # Get modulation parameters for both streams
         img_mod_params = self.img_mod(temb)  # [B, 6*dim]
-        txt_mod_params = self.txt_mod(temb[:encoder_hidden_states.shape[0]])  # [B, 6*dim]
+        txt_mod_params = self.txt_mod(temb[: encoder_hidden_states.shape[0]])  # [B, 6*dim]
 
         # nunchaku's mod_params is [B, 6*dim] instead of [B, dim*6]
         img_mod_params = (

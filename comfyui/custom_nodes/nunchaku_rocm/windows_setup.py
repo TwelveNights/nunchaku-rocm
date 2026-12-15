@@ -87,8 +87,12 @@ def _missing() -> list[str]:
         missing.append(f"the ROCm SDK devel package matching rocm-sdk-core {rocm}: {source}")
     base = os.path.dirname(sysconfig.get_paths()["include"])
     lib = f"python{sys.version_info.major}{sys.version_info.minor}.lib"
-    if not (os.path.exists(os.path.join(base, "include", "Python.h")) and os.path.exists(os.path.join(base, "libs", lib))):
-        name = PYTHON_INCLUDE_LIBS.get(sys.version_info[:2], f"the include/libs zip for Python {sys.version.split()[0]}")
+    if not (
+        os.path.exists(os.path.join(base, "include", "Python.h")) and os.path.exists(os.path.join(base, "libs", lib))
+    ):
+        name = PYTHON_INCLUDE_LIBS.get(
+            sys.version_info[:2], f"the include/libs zip for Python {sys.version.split()[0]}"
+        )
         url = INCLUDE_LIBS_URL.format(name) if name.endswith(".zip") else name
         missing.append(f"Python's include/ and libs/ folders in {base}: unpack {url} there")
     return missing
@@ -101,9 +105,11 @@ def check() -> str | None:
     if not missing:
         MESSAGE = None
         return None
-    MESSAGE = ("nunchaku-rocm needs a one-time setup on Windows: close ComfyUI and run this node pack's install.py with "
-               f'ComfyUI\'s Python ("{sys.executable}" install.py in {os.path.dirname(os.path.abspath(__file__))}), '
-               "or see " + DOCS + ". Missing:\n  - " + "\n  - ".join(missing))
+    MESSAGE = (
+        "nunchaku-rocm needs a one-time setup on Windows: close ComfyUI and run this node pack's install.py with "
+        f'ComfyUI\'s Python ("{sys.executable}" install.py in {os.path.dirname(os.path.abspath(__file__))}), '
+        "or see " + DOCS + ". Missing:\n  - " + "\n  - ".join(missing)
+    )
     logger.warning("[nunchaku-rocm] %s", MESSAGE)
     return MESSAGE
 
@@ -134,6 +140,9 @@ def prepare_driver():
         return
     try:
         from rocm_sdk import _devel
+
+        # Resolve the SDK before importing the portable Triton runtime.
+        # isort: split
         import triton
         from triton.backends.amd import driver
 

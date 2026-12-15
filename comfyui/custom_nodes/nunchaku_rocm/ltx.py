@@ -43,9 +43,7 @@ def layers(metadata):
         or spec["weight"].get("group_size") != 64
         or spec.get("activation", {}).get("dtype") != "int4"
     ):
-        raise ValueError(
-            "Expected LTX-2.3 Nunchaku Lite rank-32 W4A4 without rotation or structural patches"
-        )
+        raise ValueError("Expected LTX-2.3 Nunchaku Lite rank-32 W4A4 without rotation or structural patches")
     targets = manifest.get("targets", [])
     names = []
     for t in targets:
@@ -67,9 +65,7 @@ def layers(metadata):
 def connectors(path, dtype):
     """Select 258 connector tensors without loading the full-precision transformer."""
     with safe_open(path, framework="pt") as donor:
-        config = json.loads((donor.metadata() or {}).get("config", "{}")).get(
-            "transformer", {}
-        )
+        config = json.loads((donor.metadata() or {}).get("config", "{}")).get("transformer", {})
         if (
             config.get("num_layers") != 48
             or config.get("connector_num_layers") != 8
@@ -111,9 +107,7 @@ def connectors(path, dtype):
         "frequencies_precision",
         "av_ca_timestep_scale_multiplier",
     )
-    return dense, {
-        "config": json.dumps({"transformer": {k: config[k] for k in fields}})
-    }
+    return dense, {"config": json.dumps({"transformer": {k: config[k] for k in fields}})}
 
 
 class LTXLoader:
@@ -132,9 +126,9 @@ class LTXLoader:
     DESCRIPTION = "Experimental. LTX-2.3 distilled 1.1 Lite INT4 transformer with the matching native checkpoint's audio and video connectors."
 
     def load(self, model_name, ckpt_name):
-        from .native import load_native
-
         import comfy.sd
+
+        from .native import load_native
 
         path = folder_paths.get_full_path_or_raise("checkpoints", ckpt_name)
         model = load_native(
@@ -144,10 +138,7 @@ class LTXLoader:
         )
         # The standard checkpoint loader would also materialize the original dense DiT.
         with safe_open(path, framework="pt") as donor:
-            weights = {
-                k.removeprefix("vae."): donor.get_tensor(k)
-                for k in donor.keys() if k.startswith("vae.")
-            }
+            weights = {k.removeprefix("vae."): donor.get_tensor(k) for k in donor.keys() if k.startswith("vae.")}
             if not weights:
                 raise ValueError("Missing LTX-2.3 video VAE in the companion checkpoint")
             vae = comfy.sd.VAE(sd=weights, metadata=donor.metadata())

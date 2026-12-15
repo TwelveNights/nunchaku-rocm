@@ -14,9 +14,14 @@ if importlib.util.find_spec("nunchaku") is None:
         "PyTorch: see https://github.com/TwelveNights/nunchaku-rocm#install"
     )
 
-if PathFinder.find_spec("nunchaku.quantization", importlib.util.find_spec("nunchaku").submodule_search_locations) is None:
-    raise ImportError("Quant ROCm needs nunchaku-rocm 2.x. Check for an upstream nunchaku package "
-                      "or an old editable install shadowing the backend in ComfyUI's Python.")
+if (
+    PathFinder.find_spec("nunchaku.quantization", importlib.util.find_spec("nunchaku").submodule_search_locations)
+    is None
+):
+    raise ImportError(
+        "Quant ROCm needs nunchaku-rocm 2.x. Check for an upstream nunchaku package "
+        "or an old editable install shadowing the backend in ComfyUI's Python."
+    )
 
 
 if os.name == "nt":

@@ -30,9 +30,7 @@ def _control_hooks(transformer, x, options):
         "noise_refiner",
         "double_block",
     }:
-        raise ValueError(
-            "Z-Image packed layers support native Fun ControlNet patches only"
-        )
+        raise ValueError("Z-Image packed layers support native Fun ControlNet patches only")
     if not patches:
         yield
         return
@@ -56,11 +54,7 @@ def _control_hooks(transformer, x, options):
                     state["count"] = count
                     phase = inputs[2][:, :count]
                     c, s = phase.real, phase.imag
-                    state["pe"] = (
-                        torch.stack((c, -s, s, c), -1)
-                        .unflatten(-1, (2, 2))
-                        .unsqueeze(2)
-                    )
+                    state["pe"] = torch.stack((c, -s, s, c), -1).unflatten(-1, (2, 2)).unsqueeze(2)
                 state["input"] = inputs[0][:, : state["count"]]
             count = state["count"]
             image = output[:, :count]
@@ -140,30 +134,16 @@ class NunchakuZImageAdapter(LoraMixin, NextDiT):
         control=None,
         **kwargs,
     ):
-        if (
-            ref_latents
-            or ref_contexts
-            or siglip_feats
-            or ref_frames
-            or direct_context is not None
-        ):
-            raise NotImplementedError(
-                "Z-Image omni / reference inputs are not supported by Nunchaku models"
-            )
+        if ref_latents or ref_contexts or siglip_feats or ref_frames or direct_context is not None:
+            raise NotImplementedError("Z-Image omni / reference inputs are not supported by Nunchaku models")
         if control:
-            raise NotImplementedError(
-                "Use Load Model Patch and Apply Fun ControlNet for Z-Image"
-            )
+            raise NotImplementedError("Use Load Model Patch and Apply Fun ControlNet for Z-Image")
         if x.ndim != 4:
-            raise NotImplementedError(
-                "Nunchaku Z-Image: only image latents (B, C, H, W) are supported"
-            )
+            raise NotImplementedError("Nunchaku Z-Image: only image latents (B, C, H, W) are supported")
         self._sync_loras(transformer_options)
 
         h, w = x.shape[-2:]
-        x = comfy.ldm.common_dit.pad_to_patch_size(
-            x, (self.patch_size, self.patch_size)
-        )
+        x = comfy.ldm.common_dit.pad_to_patch_size(x, (self.patch_size, self.patch_size))
         # ComfyUI's NextDiT runs the full (possibly padded) context and ignores num_tokens / attention_mask; so do we
         with _control_hooks(self.transformer, x, transformer_options):
             out = self._run_transformer(

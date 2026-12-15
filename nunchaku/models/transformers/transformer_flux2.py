@@ -15,7 +15,6 @@ from typing import Any, Dict, Optional, Tuple, Union
 import torch
 from diffusers.models.modeling_outputs import Transformer2DModelOutput
 from diffusers.models.transformers.transformer_flux2 import (
-    _flux2_kv_causal_attention,
     Flux2Attention,
     Flux2FeedForward,
     Flux2ParallelSelfAttention,
@@ -23,6 +22,7 @@ from diffusers.models.transformers.transformer_flux2 import (
     Flux2SwiGLU,
     Flux2Transformer2DModel,
     Flux2TransformerBlock,
+    _flux2_kv_causal_attention,
 )
 from huggingface_hub import utils
 
@@ -33,8 +33,7 @@ from ...utils import get_precision_from_quantization_config, pad_tensor
 from ..embeddings import batch_rotemb, pack_rotemb
 from ..linear import SVDQW4A4Linear
 from ..utils import fuse_linears
-from .utils import add_control
-from .utils import NunchakuModelLoaderMixin, patch_scale_key
+from .utils import NunchakuModelLoaderMixin, add_control, patch_scale_key
 
 
 def _attention(

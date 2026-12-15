@@ -109,7 +109,9 @@ class NunchakuQwenImageNaiveFA2Processor:
 
         # Compute joint attention
         joint_hidden_states = scaled_dot_product_attention(
-            joint_query.transpose(1, 2), joint_key.transpose(1, 2), joint_value.transpose(1, 2),
+            joint_query.transpose(1, 2),
+            joint_key.transpose(1, 2),
+            joint_value.transpose(1, 2),
             attn_mask=attention_mask,
         ).transpose(1, 2)
 

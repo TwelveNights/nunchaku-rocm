@@ -18,9 +18,9 @@ import copy
 import logging
 
 import torch
-from comfy.model_management import throw_exception_if_processing_interrupted
 from comfy.ldm.flux.layers import EmbedND
 from comfy.ldm.qwen_image.model import QwenImageTransformer2DModel
+from comfy.model_management import throw_exception_if_processing_interrupted
 from torch import nn
 
 from .lora import LoraMixin
@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 def _copy_block(src: nn.Module, dst: nn.Module) -> None:
     """Copy an offloaded block into a GPU buffer block. LoRAs make a block's low-rank tensors larger, so a buffer
     tensor is reallocated when its shape differs; LoRA hooks (layers without a low-rank branch) are carried over."""
+
     def tensors(block):
         yield from block.parameters()
         # Hook tensors are attached separately. Saved SVD branches stay on the CPU.
@@ -135,8 +136,9 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
         resident = list(self.transformer.transformer_blocks)
         return resident + (self.__dict__["_offloaded_blocks"] if self.offload else [])
 
-    def _run_blocks(self, hidden_states, encoder_hidden_states, temb, image_rotary_emb,
-                    split, mask, control, options, x):
+    def _run_blocks(
+        self, hidden_states, encoder_hidden_states, temb, image_rotary_emb, split, mask, control, options, x
+    ):
         residuals = (control or {}).get("input") or ()
         patches = options.get("patches", {})
         replacements = options.get("patches_replace", {}).get("dit", {})
@@ -183,14 +185,18 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
 
             def run(args, block=block):
                 txt, img = block(
-                    hidden_states=args["img"], encoder_hidden_states=args["txt"],
-                    encoder_hidden_states_mask=None, temb=args["vec"],
-                    image_rotary_emb=args["pe"], **block_kwargs,
+                    hidden_states=args["img"],
+                    encoder_hidden_states=args["txt"],
+                    encoder_hidden_states_mask=None,
+                    temb=args["vec"],
+                    image_rotary_emb=args["pe"],
+                    **block_kwargs,
                 )
                 return {"img": img, "txt": txt}
 
-            args = dict(img=hidden_states, txt=encoder_hidden_states, vec=temb,
-                        pe=image_rotary_emb, transformer_options=options)
+            args = dict(
+                img=hidden_states, txt=encoder_hidden_states, vec=temb, pe=image_rotary_emb, transformer_options=options
+            )
             replace = replacements.get(("double_block", i))
             out = run(args) if replace is None else replace(args, {"original_block": run})
             for patch in patches.get("double_block", ()):
@@ -198,7 +204,7 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
             hidden_states, encoder_hidden_states = out["img"], out["txt"]
             if i < len(residuals) and residuals[i] is not None:
                 add = residuals[i]
-                hidden_states[:, :add.shape[1]] += add
+                hidden_states[:, : add.shape[1]] += add
             if i >= num_resident:
                 free[i % 2] = torch.cuda.Event()
                 free[i % 2].record(compute)
@@ -268,8 +274,15 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
         encoder_hidden_states = t.txt_in(t.txt_norm(context))
         temb = t.time_text_embed(timesteps.to(hidden_states.dtype), hidden_states)
         for patch in patches.get("post_input", ()):
-            out = patch(dict(img=hidden_states, txt=encoder_hidden_states, img_ids=img_ids,
-                             txt_ids=txt_ids.expand(x.shape[0], -1, -1), transformer_options=options))
+            out = patch(
+                dict(
+                    img=hidden_states,
+                    txt=encoder_hidden_states,
+                    img_ids=img_ids,
+                    txt_ids=txt_ids.expand(x.shape[0], -1, -1),
+                    transformer_options=options,
+                )
+            )
             hidden_states, encoder_hidden_states = out["img"], out["txt"]
             img_ids, txt_ids = out["img_ids"], out["txt_ids"]
         # Shared geometry across the batch. Retain fp32 phase precision through the complex conversion.
@@ -287,8 +300,9 @@ class NunchakuQwenImageAdapter(LoraMixin, QwenImageTransformer2DModel):
             mask = torch.nn.functional.pad(mask.to(x.dtype), (0, hidden_states.shape[1]))[:, None, None, :]
 
         try:
-            hidden_states = self._run_blocks(hidden_states, encoder_hidden_states, temb, image_rotary_emb,
-                                             split, mask, control, options, x)
+            hidden_states = self._run_blocks(
+                hidden_states, encoder_hidden_states, temb, image_rotary_emb, split, mask, control, options, x
+            )
         except BaseException:
             if self.offload and self._memory_stream is not None:
                 self._memory_stream.synchronize()

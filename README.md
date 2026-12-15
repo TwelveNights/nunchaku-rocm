@@ -45,12 +45,17 @@ transformer = NunchakuFlux2Transformer2DModel.from_pretrained(
     torch_dtype=torch.bfloat16,
 )
 pipe = Flux2KleinPipeline.from_pretrained(
-    "black-forest-labs/FLUX.2-klein-4B", transformer=transformer, torch_dtype=torch.bfloat16
+    "black-forest-labs/FLUX.2-klein-4B",
+    transformer=transformer,
+    torch_dtype=torch.bfloat16,
 )
 pipe.enable_model_cpu_offload()
 image = pipe(
-    "A cat holding a sign that says hello world", num_inference_steps=4,
-    height=1024, width=1024, generator=torch.Generator().manual_seed(0),
+    "A cat holding a sign that says hello world",
+    num_inference_steps=4,
+    height=1024,
+    width=1024,
+    generator=torch.Generator().manual_seed(0),
 ).images[0]
 image.save("klein-int4.png")
 ```
@@ -75,9 +80,9 @@ with diffusers_lite.enabled():
 
 The backend converts standard Nunchaku register packing to natural layout when loading. Eligible RDNA3 W4A4 layers use a HIP kernel built by hipRTC with native INT4 WMMA. Other targets can use Triton, which widens integer operands to INT8 for the dot product. AWQ layers, floating-point projections, low-rank updates and W4A16 references have different costs. An INT4 filename alone says nothing about the instructions a device actually executed.
 
-* Use `NUNCHAKU_NATIVE_GEMM=0` to isolate Triton, `auto` for normal operation or `1` for a forced diagnostic on compatible gfx11. Inspect actual submissions and fallback reasons with the ComfyUI diagnostic node or `nunchaku.ops.triton.native.w4a4.dispatch_status()`.
-* `NUNCHAKU_ATTENTION=auto` uses Triton for eligible unmasked inputs. Compare `sdpa`, `triton` and optional `sage` in separate processes. Masks and incompatible shapes go through PyTorch. Other ComfyUI models have their own dispatch.
-* First use can compile or tune kernels. Reuse `TRITON_CACHE_DIR` and `NUNCHAKU_CACHE_DIR` within compatible installations. See [kernel details](nunchaku/ops/triton/README.md). Keep overrides local to the launching shell.
+- Use `NUNCHAKU_NATIVE_GEMM=0` to isolate Triton, `auto` for normal operation or `1` for a forced diagnostic on compatible gfx11. Inspect actual submissions and fallback reasons with the ComfyUI diagnostic node or `nunchaku.ops.triton.native.w4a4.dispatch_status()`.
+- `NUNCHAKU_ATTENTION=auto` uses Triton for eligible unmasked inputs. Compare `sdpa`, `triton` and optional `sage` in separate processes. Masks and incompatible shapes go through PyTorch. Other ComfyUI models have their own dispatch.
+- First use can compile or tune kernels. Reuse `TRITON_CACHE_DIR` and `NUNCHAKU_CACHE_DIR` within compatible installations. See [kernel details](nunchaku/ops/triton/README.md). Keep overrides local to the launching shell.
 
 ## Credits and license
 

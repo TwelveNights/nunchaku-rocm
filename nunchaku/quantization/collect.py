@@ -3,8 +3,8 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
+from pathlib import Path
 
 import folder_paths
 import torch

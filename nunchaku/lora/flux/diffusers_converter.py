@@ -14,7 +14,6 @@ from safetensors.torch import save_file
 
 from ...utils import load_state_dict_in_safetensors
 
-
 logger = logging.getLogger(__name__)
 
 

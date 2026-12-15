@@ -2,6 +2,7 @@
 
 import argparse
 import copy
+
 import torch
 from quark.torch import ModelQuantizer
 from quark.torch.algorithm.svdquant.svdquant import (
@@ -9,6 +10,7 @@ from quark.torch.algorithm.svdquant.svdquant import (
     build_quant_layer_config,
 )
 from quark.torch.quantization.config.config import QConfig, SVDQuantConfig
+
 from nunchaku.quantization.int4 import PackedLinear, quantize
 
 
@@ -30,10 +32,7 @@ def main():
     base = Projection().to(torch.bfloat16).eval()
     base.proj.weight.data.copy_(torch.randn(512, 512, generator=gen) * 0.04)
     base = base.to(device)
-    batches = [
-        torch.randn(1, 128, 512, generator=gen).to(device, torch.bfloat16)
-        for _ in range(5)
-    ]
+    batches = [torch.randn(1, 128, 512, generator=gen).to(device, torch.bfloat16) for _ in range(5)]
     data = [dict(hidden_states=x) for x in batches[:-1]]
     test = batches[-1]
     ref = base(test).float().detach()
@@ -61,9 +60,7 @@ def main():
             use_gptq=False,
         )
         SVDQuantProcessor(model=model, quant_algo_config=cfg, calib_data=data).apply()
-        config = QConfig(
-            global_quant_config=build_quant_layer_config(mode), exclude=["*correction*"]
-        )
+        config = QConfig(global_quant_config=build_quant_layer_config(mode), exclude=["*correction*"])
         model = ModelQuantizer(config).quantize_model(model, data)
         print(type(model.proj), flush=True)
         report("Quark " + mode, model(test))

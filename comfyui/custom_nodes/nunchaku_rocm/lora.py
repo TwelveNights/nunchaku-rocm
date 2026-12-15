@@ -27,8 +27,11 @@ class LoraMixin:
             stat = Path(path).stat()
             return stat.st_mtime_ns, stat.st_size, stat.st_ino
 
-        requested = tuple((path, strength, version(path))
-                          for path, strength in transformer_options.get("nunchaku_loras", ()) if strength != 0)
+        requested = tuple(
+            (path, strength, version(path))
+            for path, strength in transformer_options.get("nunchaku_loras", ())
+            if strength != 0
+        )
 
         if requested != self._applied_loras:
             with complete_blocks(self):
@@ -56,7 +59,9 @@ class LoraMixin:
         for path, strength, stamp in requested:
             key = (path, stamp)
             if key not in cache:
-                cache[key] = self._lora_cache.get(key) or load_lora(comfy.utils.load_torch_file(path, safe_load=True), info)
+                cache[key] = self._lora_cache.get(key) or load_lora(
+                    comfy.utils.load_torch_file(path, safe_load=True), info
+                )
             loras.append((cache[key], strength))
         try:
             set_loras(model, loras)

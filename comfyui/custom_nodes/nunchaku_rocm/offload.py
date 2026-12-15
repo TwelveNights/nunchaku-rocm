@@ -1,7 +1,8 @@
 """Bounded block staging. The registered model contains only resident blocks and staging buffers."""
+
 import copy
-from contextlib import contextmanager
 import logging
+from contextlib import contextmanager
 
 import comfy.model_management as mm
 import torch
@@ -38,6 +39,7 @@ def pin(blocks):
 
 class Slot(nn.Module):
     """A call site in the Diffusers block list. No ownership of the CPU weight or shared GPU buffer."""
+
     def __init__(self, pool, index):
         super().__init__()
         self.__dict__["pool"] = pool

@@ -120,9 +120,19 @@ def unpack_weight_packed_nibbles(packed: torch.Tensor, n: int, k: int, bits: int
     p = NunchakuWeightPacker(bits=bits)
     if packed.element_size() != 1 or packed.shape != (n, k // 2) or n % p.mem_n or k % (p.mem_k * p.num_k_unrolls):
         raise ValueError(f"Invalid Nunchaku INT4 weight shape {packed.shape} for ({n}, {k})")
-    words = packed.contiguous().view(torch.int32).reshape(
-        n // p.mem_n, k // p.mem_k, p.num_k_packs, p.num_n_packs,
-        p.num_n_lanes, p.num_k_lanes, p.n_pack_size, p.k_pack_size
+    words = (
+        packed.contiguous()
+        .view(torch.int32)
+        .reshape(
+            n // p.mem_n,
+            k // p.mem_k,
+            p.num_k_packs,
+            p.num_n_packs,
+            p.num_n_lanes,
+            p.num_k_lanes,
+            p.n_pack_size,
+            p.k_pack_size,
+        )
     )
     return words.permute(0, 3, 6, 4, 1, 2, 7, 5).contiguous().view(torch.uint8).reshape(n, k // 2)
 

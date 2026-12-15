@@ -14,10 +14,10 @@ import torch
 from safetensors import safe_open
 
 from .adapter import NunchakuFluxAdapter
+from .diagnostics import Diagnostics
 from .lora import LoraMixin
 from .ltx import LTXLoader
 from .offload import should_stream, stage
-from .diagnostics import Diagnostics
 
 logger = logging.getLogger(__name__)
 
@@ -202,9 +202,11 @@ def load_model(
     with safe_open(path, framework="pt") as f:
         metadata = f.metadata() or {}
     if "quant_rocm" in metadata or json.loads(metadata.get("config", "{}")).get("_class_name") in (
-        "QwenImage21Transformer2DModel", "Flux3Transformer2DModel"
+        "QwenImage21Transformer2DModel",
+        "Flux3Transformer2DModel",
     ):
         from .native import load_native
+
         return load_native(path, dtype=dtype)
     if "config" not in metadata or "quantization_config" not in metadata:
         raise ValueError(f"{os.path.basename(path)} is not a Nunchaku SVDQuant checkpoint (no config metadata)")
@@ -242,7 +244,11 @@ def load_model(
         model.diffusion_model = NunchakuFluxAdapter(transformer, model_config.unet_config, dtype)
     if name in ("FluxTransformer2DModel", "Flux2Transformer2DModel", "ZImageTransformer2DModel"):
         if should_stream(transformer, load_device, cpu_offload):
-            keys = ["layers"] if name == "ZImageTransformer2DModel" else ["transformer_blocks", "single_transformer_blocks"]
+            keys = (
+                ["layers"]
+                if name == "ZImageTransformer2DModel"
+                else ["transformer_blocks", "single_transformer_blocks"]
+            )
             stage(model.diffusion_model, keys, max(1, num_blocks_on_gpu))
     return NunchakuModelPatcher(
         model, load_device=load_device, offload_device=comfy.model_management.unet_offload_device()
@@ -338,11 +344,18 @@ def add_lora(model: comfy.model_patcher.ModelPatcher, path: str, strength: float
 class QuantRocmLoader:
     @classmethod
     def INPUT_TYPES(cls):
-        return {"required": {
-            "model_name": (folder_paths.get_filename_list("diffusion_models"),),
-            "execution": (["auto", "w4a16", "w4a4"], {"default": "auto",
-                "tooltip": "Auto uses W4A16 decompression for calibrated files and W4A4 for supported SVDQuant files."}),
-        }}
+        return {
+            "required": {
+                "model_name": (folder_paths.get_filename_list("diffusion_models"),),
+                "execution": (
+                    ["auto", "w4a16", "w4a4"],
+                    {
+                        "default": "auto",
+                        "tooltip": "Auto uses W4A16 decompression for calibrated files and W4A4 for supported SVDQuant files.",
+                    },
+                ),
+            }
+        }
 
     RETURN_TYPES = ("MODEL",)
     FUNCTION = "load"

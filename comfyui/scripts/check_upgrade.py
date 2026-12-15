@@ -2,14 +2,14 @@
 
 import argparse
 import hashlib
-from importlib import metadata, util
 import logging
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+from importlib import metadata, util
+from pathlib import Path
 from zipfile import ZipFile
 
 PACK = "comfyui-nunchaku-rocm"
@@ -20,8 +20,8 @@ NEW = OLD | {"QuantRocmLoader", "QuantRocmLTXLoader", "QuantRocmDiagnostics"}
 def probe(comfy, pack, site, version):
     # Each import runs in a fresh child, including the already-installed ROCm dependencies.
     sys.path[:0] = [str(site), str(comfy)]
-    import torch
     import comfy.cli_args
+    import torch
 
     comfy.cli_args.args.cpu = True
     import comfy.model_patcher  # noqa: F401

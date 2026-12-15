@@ -17,7 +17,6 @@ from transformers import T5Config, T5EncoderModel
 from ...utils import load_state_dict_in_safetensors
 from .linear import W4Linear
 
-
 logger = logging.getLogger(__name__)
 
 

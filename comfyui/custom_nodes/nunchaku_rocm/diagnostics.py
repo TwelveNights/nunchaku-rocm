@@ -1,4 +1,5 @@
 """Header-only format checks. Never download or instantiate a model for diagnostics."""
+
 import json
 import sys
 
@@ -13,14 +14,24 @@ def describe(path):
         keys = f.keys()
         if "quant_rocm" in meta:
             spec = json.loads(meta["quant_rocm"])
-            return dict(format=spec["format"], group=spec["group"], rank=spec["rank"],
-                        layers=len(spec["layers"]), source=spec["source_sha256"])
+            return dict(
+                format=spec["format"],
+                group=spec["group"],
+                rank=spec["rank"],
+                layers=len(spec["layers"]),
+                source=spec["source_sha256"],
+            )
         if "quantization_config" in meta:
             spec = json.loads(meta["quantization_config"])
-            return dict(format=spec.get("method", "unknown"), weight=spec.get("weight"),
-                        activation=spec.get("activation"), rank=spec.get("rank"),
-                        family=json.loads(meta.get("config", "{}")).get("_class_name"),
-                        layout=spec.get("weight_layout"), backend=spec.get("linear_backend"))
+            return dict(
+                format=spec.get("method", "unknown"),
+                weight=spec.get("weight"),
+                activation=spec.get("activation"),
+                rank=spec.get("rank"),
+                family=json.loads(meta.get("config", "{}")).get("_class_name"),
+                layout=spec.get("weight_layout"),
+                backend=spec.get("linear_backend"),
+            )
         if "krea2_svdquant_format" in meta:
             return dict(format=meta["krea2_svdquant_format"], family="Krea 2", rank=meta.get("krea2_svdquant_rank"))
         formats = set()
@@ -51,18 +62,26 @@ class Diagnostics:
 
     def inspect(self, model_name):
         path = folder_paths.get_full_path_or_raise("diffusion_models", model_name)
-        info = dict(file=model_name, torch=str(torch.__version__), hip=torch.version.hip,
-                    device="CPU", checkpoint=describe(path))
+        info = dict(
+            file=model_name,
+            torch=str(torch.__version__),
+            hip=torch.version.hip,
+            device="CPU",
+            checkpoint=describe(path),
+        )
         if torch.cuda.is_available():
             import comfy.model_management as mm
 
             device = mm.get_torch_device()
             if device.type == "cuda":
                 props = torch.cuda.get_device_properties(device)
-                info.update(device=props.name, arch=getattr(props, "gcnArchName", None),
-                            free_total_bytes=torch.cuda.mem_get_info(device),
-                            allocated_bytes=torch.cuda.memory_allocated(device),
-                            reserved_bytes=torch.cuda.memory_reserved(device))
+                info.update(
+                    device=props.name,
+                    arch=getattr(props, "gcnArchName", None),
+                    free_total_bytes=torch.cuda.mem_get_info(device),
+                    allocated_bytes=torch.cuda.memory_allocated(device),
+                    reserved_bytes=torch.cuda.memory_reserved(device),
+                )
         mod = sys.modules.get("nunchaku.ops.triton.native.w4a4")
         info["process_kernels"] = mod.dispatch_status() if mod else "No W4A4 dispatch observed"
         attention = sys.modules.get("nunchaku.ops.dispatch")

@@ -38,6 +38,7 @@ def control_kwargs(unet, control, dtype=None):
     count = 1 + sum(len(block.resnets) + int(bool(block.downsamplers)) for block in unet.down_blocks)
     if len(skips) != count or len(middle) > 1:
         raise ValueError(f"SDXL ControlNet expects {count} skip residuals and at most one middle residual")
+
     # ComfyUI pops from the end during upsampling. Diffusers adds them to the skip list before popping.
     def residual(t):
         if t is None:

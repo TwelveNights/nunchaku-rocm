@@ -21,9 +21,7 @@ def _name(key, family):
 
         return map_ltx(key)
     if family == QWEN21:
-        return key.replace(".img_mlp.net.0.proj", ".img_mlp.gate_up").replace(
-            ".img_mlp.net.2", ".img_mlp.out"
-        )
+        return key.replace(".img_mlp.net.0.proj", ".img_mlp.gate_up").replace(".img_mlp.net.2", ".img_mlp.out")
     if family != FLUX3:
         return key
     for old, new in (
@@ -63,9 +61,7 @@ def _unpack_svdq(data, rank):
     if data["qweight"].dtype != torch.int8 or data["wscales"].shape != (half // 32, n):
         raise ValueError("Expected signed group-64 Nunchaku W4A4 storage")
     layer = SVDQW4A4Linear(half * 2, n, rank=rank, bias="bias" in data, device="meta")
-    layer.load_state_dict(
-        {**data, "smooth_factor_orig": data["smooth_factor"]}, assign=True
-    )
+    layer.load_state_dict({**data, "smooth_factor_orig": data["smooth_factor"]}, assign=True)
     convert_svdq_linear_to_natural_layout(layer)
     return {k: getattr(layer, k).detach() for k in data}
 
@@ -116,11 +112,7 @@ def _load_weights(f, metadata, mode, dtype, ltx=False):
 
         kitchen = True
         group, family, order = 64, None, None
-        names = [
-            key.removesuffix(".comfy_quant")
-            for key in f.keys()
-            if key.endswith(".comfy_quant")
-        ]
+        names = [key.removesuffix(".comfy_quant") for key in f.keys() if key.endswith(".comfy_quant")]
         if mode == "auto":
             mode = "w4a4"
     else:
@@ -182,9 +174,7 @@ def _load_weights(f, metadata, mode, dtype, ltx=False):
         tensor = f.get_tensor(key)
         if family == FLUX3 and key == "norm_out.linear.weight":
             tensor = torch.cat(tensor.chunk(2)[::-1])
-        dense[_name(key, family)] = (
-            tensor.to(dtype) if tensor.is_floating_point() else tensor
-        )
+        dense[_name(key, family)] = tensor.to(dtype) if tensor.is_floating_point() else tensor
     if family == FLUX3:
         # The conditioning branch in tonera Klein stays dense with split projections.
         for name in tuple(dense):
@@ -205,9 +195,10 @@ def _assign_weights(dit, layers, dense):
     modules = dict(dit.named_modules())
     for name, layer in layers.items():
         target = modules.get(name)
-        if not isinstance(target, torch.nn.Linear) or (
-            target.out_features, target.in_features
-        ) != (layer.out_features, layer.in_features):
+        if not isinstance(target, torch.nn.Linear) or (target.out_features, target.in_features) != (
+            layer.out_features,
+            layer.in_features,
+        ):
             raise ValueError(f"Projection mismatch for native {name}")
         packed_bias = getattr(getattr(layer, "kernel", layer), "bias", None)
         if _has_bias(target) != (packed_bias is not None):
@@ -216,9 +207,7 @@ def _assign_weights(dit, layers, dense):
         modules[parent]._modules[child] = layer
 
     state = dit.state_dict()
-    packed_keys = {
-        name + "." + key for name, layer in layers.items() for key in layer.state_dict()
-    }
+    packed_keys = {name + "." + key for name, layer in layers.items() for key in layer.state_dict()}
     expected = set(state) - packed_keys
     for name, module in dit.named_modules():
         if isinstance(module, torch.nn.Linear) and module.weight is None:
@@ -232,9 +221,7 @@ def _assign_weights(dit, layers, dense):
                 if name + ".bias" in dense and dense[name + ".bias"].shape != (module.out_features,):
                     raise ValueError(f"Dense bias mismatch for {name}")
     if set(dense) != expected:
-        raise ValueError(
-            f"Checkpoint does not match native model: {sorted(set(dense) ^ expected)[:8]}"
-        )
+        raise ValueError(f"Checkpoint does not match native model: {sorted(set(dense) ^ expected)[:8]}")
     dit.load_state_dict({**state, **dense}, assign=True)
     dit.requires_grad_(False).eval()
     if any(t.is_meta for t in [*dit.parameters(), *dit.buffers()]):
@@ -248,9 +235,7 @@ def load_native(path, mode="auto", dtype=torch.bfloat16, *, ltx_checkpoint=None)
         metadata = f.metadata() or {}
         if mode == "w4a4" or (mode == "auto" and "quant_rocm" not in metadata):
             prepare_windows_driver()
-        layers, dense = _load_weights(
-            f, metadata, mode, dtype, ltx=ltx_checkpoint is not None
-        )
+        layers, dense = _load_weights(f, metadata, mode, dtype, ltx=ltx_checkpoint is not None)
     if ltx_checkpoint is not None:
         from .ltx import connectors
 
@@ -261,17 +246,13 @@ def load_native(path, mode="auto", dtype=torch.bfloat16, *, ltx_checkpoint=None)
     shapes = {
         **dense,
         **{
-            name + ".weight": torch.empty(
-                layer.out_features, layer.in_features, device="meta", dtype=dtype
-            )
+            name + ".weight": torch.empty(layer.out_features, layer.in_features, device="meta", dtype=dtype)
             for name, layer in layers.items()
         },
     }
     config = comfy.model_detection.model_config_from_unet(shapes, "", metadata=metadata)
     if config is None:
-        raise ValueError(
-            "Unknown native model architecture. Update ComfyUI and use a standalone diffusion model."
-        )
+        raise ValueError("Unknown native model architecture. Update ComfyUI and use a standalone diffusion model.")
     config.set_inference_dtype(dtype, None)
     config.custom_operations = None
     dense = config.process_unet_state_dict(dense)

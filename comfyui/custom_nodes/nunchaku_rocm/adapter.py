@@ -114,9 +114,12 @@ class NunchakuFluxAdapter(LoraMixin, Flux):
         owner = None
         if patches:
             hooks = patches.get("attn1_patch", ())
-            if (set(patches) - {"attn1_patch", "post_input"} or len(hooks) != 1
-                    or type(hooks[0]).__name__ != "KV_Attn_Input"
-                    or len(patches.get("post_input", ())) > 1):
+            if (
+                set(patches) - {"attn1_patch", "post_input"}
+                or len(hooks) != 1
+                or type(hooks[0]).__name__ != "KV_Attn_Input"
+                or len(patches.get("post_input", ())) > 1
+            ):
                 raise ValueError("Klein KV supports only the native FluxKVCache patch")
             owner = hooks[0]
 
@@ -125,16 +128,21 @@ class NunchakuFluxAdapter(LoraMixin, Flux):
             raise ValueError("Expected one trailing range of FLUX.2 reference tokens")
         start = indices[0][0]
         ref, ref_ids = img[:, start:], ids[start:]
-        kwargs["timestep"] = kwargs["timestep"][:img.shape[0]]
+        kwargs["timestep"] = kwargs["timestep"][: img.shape[0]]
         # Only the reference stream attends solely to itself. Changes to the target,
         # text or denoising step leave its K/V valid.
         key = (id(self.transformer), self._applied_loras, ref.device, ref.dtype, ref.shape)
         previous = owner.cache.get("quant_rocm") if owner is not None else None
-        if (previous is not None and previous[0] == key and torch.equal(previous[1], ref)
-                and torch.equal(previous[2], ref_ids)):
+        if (
+            previous is not None
+            and previous[0] == key
+            and torch.equal(previous[1], ref)
+            and torch.equal(previous[2], ref_ids)
+        ):
             return self._run_transformer(
                 **dict(kwargs, hidden_states=img[:, :start], img_ids=ids[:start]),
-                kv_cache_mode="cached", kv_cache=previous[3],
+                kv_cache_mode="cached",
+                kv_cache=previous[3],
             )[0]
         if owner is not None:
             owner.cache.pop("quant_rocm", None)

@@ -5,9 +5,9 @@ Use the [standalone node pack](https://github.com/TwelveNights/ComfyUI-nunchaku-
 ## Install the local build
 
 1. [Build the local artifacts](../README.md#install) or select the supplied wheel and node ZIP. Save a backup outside custom_nodes before replacing an existing installation. Keep models, additional model paths, directory names and workflow files intact.
-2. Follow the [Linux and portable installation guide](https://github.com/TwelveNights/ComfyUI-nunchaku-rocm/blob/main/docs/installation.md) in the standalone repository. Extract node.zip directly into the existing node directory and install the wheel and requirements into ComfyUI's interpreter with GPU constraints. Run install.py there. On Windows use `python_embeded\python.exe -s`.
-3. Restart. Check for one **Quant ROCm** category and search for the original **Nunchaku DiT Loader (ROCm)**. Load [Klein 4B](workflows/flux.2-klein-4b.json) through the API or open its corresponding UI template. Original node IDs, serialized inputs and MODEL outputs stay unchanged.
-4. For rollback stop the server, restore the saved folder and the prior wheel together, run the restored hook, restart and open an original graph.
+1. Follow the [Linux and portable installation guide](https://github.com/TwelveNights/ComfyUI-nunchaku-rocm/blob/main/docs/installation.md) in the standalone repository. Extract node.zip directly into the existing node directory and install the wheel and requirements into ComfyUI's interpreter with GPU constraints. Run install.py there. On Windows use `python_embeded\python.exe -s`.
+1. Restart. Check for one **Quant ROCm** category and search for the original **Nunchaku DiT Loader (ROCm)**. Load [Klein 4B](workflows/flux.2-klein-4b.json) through the API or open its corresponding UI template. Original node IDs, serialized inputs and MODEL outputs stay unchanged.
+1. For rollback stop the server, restore the saved folder and the prior wheel together, run the restored hook, restart and open an original graph.
 
 The [model guide](https://github.com/TwelveNights/ComfyUI-nunchaku-rocm/blob/main/docs/models.md) identifies the files, conditioning, terms and memory presets. Use `preflight.py --template NAME --verify` in the pack to check downloads against pinned digests. The kernel inspector reports process counters, not a per-file profiler. Use an isolated process for attribution.
 

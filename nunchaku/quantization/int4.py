@@ -72,14 +72,17 @@ def quantize(weight, rms, group=64, rank=0, seed=0, rows=256):
     relative = (error / power.clamp_min(1e-30)).sqrt()
     if not torch.isfinite(relative):
         raise ValueError("Nonfinite calibration error")
-    return dict(
-        qweight=pack(torch.cat(codes)),
-        wscales=torch.cat(scales).T.contiguous(),
-        smooth_factor=smooth,
-        proj_down=down,
-        # QR returns a column-major basis. W4A4 reads adjacent rank entries per output row.
-        proj_up=up.contiguous(),
-    ), relative.item()
+    return (
+        dict(
+            qweight=pack(torch.cat(codes)),
+            wscales=torch.cat(scales).T.contiguous(),
+            smooth_factor=smooth,
+            proj_down=down,
+            # QR returns a column-major basis. W4A4 reads adjacent rank entries per output row.
+            proj_up=up.contiguous(),
+        ),
+        relative.item(),
+    )
 
 
 class PackedLinear(nn.Module):

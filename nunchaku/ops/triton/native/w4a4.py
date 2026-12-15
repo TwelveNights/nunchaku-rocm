@@ -22,13 +22,13 @@ error later, disables the native path on that device for the rest of the
 process with a single warning.
 """
 
-from contextlib import contextmanager
-from contextvars import ContextVar
 import ctypes
 import os
 import threading
 import time
 import warnings
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 import torch
 
@@ -152,8 +152,12 @@ def record_launch(device, backend):
 
 
 def dispatch_status():
-    return dict(policy=mode(), native=status(), last_native_bypass=_last_fallback.copy(),
-                submissions={f"{device}/{kind}": count for (device, kind), count in _counts.copy().items()})
+    return dict(
+        policy=mode(),
+        native=status(),
+        last_native_bypass=_last_fallback.copy(),
+        submissions={f"{device}/{kind}": count for (device, kind), count in _counts.copy().items()},
+    )
 
 
 def mode() -> str:

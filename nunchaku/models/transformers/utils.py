@@ -15,7 +15,6 @@ from torch import nn
 from ...utils import load_state_dict_in_safetensors
 from ..linear import SVDQW4A4Linear
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -193,5 +192,5 @@ def add_control(tokens, samples, index, offset=0, repeat=False):
     if delta.ndim != 3 or delta.shape[1] + offset > tokens.shape[1] or delta.shape[-1] != tokens.shape[-1]:
         raise ValueError(f"Incompatible FLUX control residual {delta.shape} at block {index}")
     result = tokens.clone()
-    result[:, offset:offset + delta.shape[1]] += delta
+    result[:, offset : offset + delta.shape[1]] += delta
     return result

@@ -27,8 +27,7 @@ from ..embeddings import NunchakuFluxPosEmbed, batch_rotemb, pack_rotemb
 from ..linear import SVDQW4A4Linear
 from ..normalization import NunchakuAdaLayerNormZero, NunchakuAdaLayerNormZeroSingle
 from ..utils import fuse_linears
-from .utils import add_control
-from .utils import NunchakuModelLoaderMixin, patch_scale_key
+from .utils import NunchakuModelLoaderMixin, add_control, patch_scale_key
 
 
 class NunchakuFluxAttention(NunchakuBaseAttention):
@@ -546,7 +545,9 @@ class NunchakuFluxTransformer2DModelV2(FluxTransformer2DModel, NunchakuModelLoad
                 joint_attention_kwargs=joint_attention_kwargs,
             )
 
-            hidden_states = add_control(hidden_states, controlnet_block_samples, index_block, 0, controlnet_blocks_repeat)
+            hidden_states = add_control(
+                hidden_states, controlnet_block_samples, index_block, 0, controlnet_blocks_repeat
+            )
 
         hidden_states = torch.cat([encoder_hidden_states, hidden_states], dim=1)
         for index_block, block in enumerate(self.single_transformer_blocks):
@@ -557,7 +558,9 @@ class NunchakuFluxTransformer2DModelV2(FluxTransformer2DModel, NunchakuModelLoad
                 joint_attention_kwargs=joint_attention_kwargs,
             )
 
-            hidden_states = add_control(hidden_states, controlnet_single_block_samples, index_block, txt_tokens, controlnet_blocks_repeat)
+            hidden_states = add_control(
+                hidden_states, controlnet_single_block_samples, index_block, txt_tokens, controlnet_blocks_repeat
+            )
 
         hidden_states = hidden_states[:, txt_tokens:]
         hidden_states = self.norm_out(hidden_states, temb)
