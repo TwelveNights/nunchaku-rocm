@@ -1,16 +1,23 @@
+import pytest
 import torch
 
-from .test_manager import pack  # noqa: F401
+from .test_manager import pack as pack
+
+pytestmark = pytest.mark.usefixtures("pack")
 
 
-def test_normalization_and_splits(pack):
+def test_normalization_and_splits():
     from manager_pack.native import FLUX3, QWEN21, _name, _project
 
     assert _name("mode_blocks.image.2.attn.to_qkv", FLUX3) == "content_mode_blocks.image.2.qkv"
     assert _name("single_transformer_blocks.0.ff.linear_in", FLUX3) == "single_blocks.0.mlp_in"
     assert _name("txt_mode_blocks.1.attn.norm_q.weight", FLUX3) == "txt_mode_blocks.1.norm.query_norm.weight"
-    data = {"qweight": torch.arange(12).view(6, 2), "wscales": torch.arange(6).view(1, 6),
-            "proj_up":torch.arange(6).view(6,1), "proj_down":torch.ones(4,1)}
+    data = {
+        "qweight": torch.arange(12).view(6, 2),
+        "wscales": torch.arange(6).view(1, 6),
+        "proj_up": torch.arange(6).view(6, 1),
+        "proj_down": torch.ones(4, 1),
+    }
     parts = dict(_project("x.attn.to_qkv", data, QWEN21, "up_gate"))
     assert list(parts) == ["x.attn.to_q", "x.attn.to_k", "x.attn.to_v"]
     assert parts["x.attn.to_k"]["wscales"].tolist() == [[2, 3]]
@@ -20,7 +27,7 @@ def test_normalization_and_splits(pack):
     assert swapped["proj_up"].flatten().tolist() == [3, 4, 5, 0, 1, 2]
 
 
-def test_streamed_blocks_are_hidden_and_restored(pack, monkeypatch):
+def test_streamed_blocks_are_hidden_and_restored(monkeypatch):
     from manager_pack import offload
     from torch import nn
 
@@ -40,9 +47,10 @@ def test_streamed_blocks_are_hidden_and_restored(pack, monkeypatch):
     assert isinstance(blocks[1], offload.Slot)
 
 
-def test_sdxl_control_order(pack):
-    from manager_pack.sdxl import control_kwargs
+def test_sdxl_control_order():
     from types import SimpleNamespace
+
+    from manager_pack.sdxl import control_kwargs
 
     model = SimpleNamespace(down_blocks=[SimpleNamespace(resnets=[1, 2], downsamplers=None)])
     residuals = dict(output=[1, None, 2], middle=[3])
@@ -56,8 +64,7 @@ def test_sdxl_control_order(pack):
     assert x.dtype == torch.float16
 
 
-def test_z_control_and_interrupted_cleanup(pack):
-    import pytest
+def test_z_control_and_interrupted_cleanup():
     from manager_pack.z_image import _control_hooks
 
     class Block(torch.nn.Module):
@@ -90,10 +97,9 @@ def test_z_control_and_interrupted_cleanup(pack):
     assert not model.layers[0]._forward_hooks and not model.noise_refiner[0]._forward_hooks
 
 
-def test_lazy_windows_linears(pack, monkeypatch):
+def test_lazy_windows_linears(monkeypatch):
     import comfy.memory_management
     import comfy.ops
-    import pytest
     from manager_pack.native import _assign_weights
 
     monkeypatch.setattr(comfy.memory_management, "aimdo_enabled", True)
@@ -118,20 +124,26 @@ def test_lazy_windows_linears(pack, monkeypatch):
         _assign_weights(model(), {"0": replacement}, {**dense, "1.weight": torch.randn(3, 2)})
 
 
-def test_lite_manifest_and_names(pack):
+def test_lite_manifest_and_names():
     import json
-    import pytest
+
     from manager_pack.ltx import layers, map_ltx
 
     assert map_ltx("transformer_blocks.0.audio_attn1.norm_k.weight") == "transformer_blocks.0.audio_attn1.k_norm.weight"
     manifest = dict(schema="nunchaku_lite.runtime_manifest", nunchaku_format_version=1, component="transformer")
-    spec = dict(method="svdquant", runtime_manifest=manifest, rank=32, weight=dict(dtype="int4", group_size=64),
-                activation=dict(dtype="int4"))
+    spec = dict(
+        method="svdquant",
+        runtime_manifest=manifest,
+        rank=32,
+        weight=dict(dtype="int4", group_size=64),
+        activation=dict(dtype="int4"),
+    )
     targets = []
     for i in range(48 * 28):
         name = f"transformer_blocks.{i // 28}.projection{i % 28}"
-        targets.append(dict(name=name, checkpoint_prefix=name, nunchaku_op="svdq_w4a4",
-                            precision="int4", group_size=64, rank=32))
+        targets.append(
+            dict(name=name, checkpoint_prefix=name, nunchaku_op="svdq_w4a4", precision="int4", group_size=64, rank=32)
+        )
     manifest["targets"] = targets
 
     def read():
@@ -147,9 +159,11 @@ def test_lite_manifest_and_names(pack):
         read()
 
 
-def test_switch_and_unload_staged_lora(pack):
+def test_switch_and_unload_staged_lora():
     import copy
+
     from manager_pack.qwen_image import _copy_block
+
     from nunchaku.lora.runtime import attach_lora, detach_lora
     from nunchaku.models.linear import SVDQW4A4Linear
 
